@@ -14,5 +14,8 @@
         "tsconfig": "<rootDir>/../tsconfig.json"
       }
     ]
-  }
+  },
+  "setupFiles": [
+    "<rootDir>/setup-env.ts"
+  ]
 }

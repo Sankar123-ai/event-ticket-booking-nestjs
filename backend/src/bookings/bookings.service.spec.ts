@@ -129,10 +129,11 @@ describe('BookingsService', () => {
       // Simulate a concurrent booking draining the seats between
       // the availability check and the transactional seat guard:
       // the repository's create-with-decrement reports the loss.
-      const racingBookings = new InMemoryBookingsRepository(store) as
-        InMemoryBookingsRepository & {
-          createWithSeatDecrement: (booking: Booking) => Promise<boolean>;
-        };
+      const racingBookings = new InMemoryBookingsRepository(
+        store,
+      ) as InMemoryBookingsRepository & {
+        createWithSeatDecrement: (booking: Booking) => Promise<boolean>;
+      };
       racingBookings.createWithSeatDecrement = () => Promise.resolve(false);
       const racingService = new BookingsService(
         racingBookings,

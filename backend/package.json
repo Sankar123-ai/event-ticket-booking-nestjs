@@ -3,8 +3,8 @@
   "dependencies": {
     "@nestjs/common": "^11.2.12",
     "@nestjs/core": "^11.2.12",
-    "@nestjs/jwt": "^12.0.5",
-    "@nestjs/passport": "^12.0.2",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.2.12",
     "@prisma/client": "^6.19.3",
     "bcrypt": "^6.0.0",
@@ -75,7 +75,10 @@
           "tsconfig": "<rootDir>/../tsconfig.json"
         }
       ]
-    }
+    },
+    "setupFiles": [
+      "<rootDir>/../test/setup-env.ts"
+    ]
   },
   "license": "UNLICENSED",
   "name": "backend",

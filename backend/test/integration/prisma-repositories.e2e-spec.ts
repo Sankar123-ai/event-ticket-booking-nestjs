@@ -185,9 +185,7 @@ describe('Prisma repositories (integration, real PostgreSQL)', () => {
     it('maps a duplicate email to the domain 409 error', async () => {
       await users.create(makeUser());
       await expect(
-        users.create(
-          makeUser({ id: '66666666-6666-4666-8666-666666666666' }),
-        ),
+        users.create(makeUser({ id: '66666666-6666-4666-8666-666666666666' })),
       ).rejects.toThrow(EmailAlreadyRegisteredError);
     });
   });

@@ -19,8 +19,5 @@ export interface BookingsRepository {
    * tickets to the event's seats, so a repeated cancel can
    * never restore the same seats twice.
    */
-  cancelWithSeatRestore(
-    booking: Booking,
-    cancelledAt: Date,
-  ): Promise<Booking>;
+  cancelWithSeatRestore(booking: Booking, cancelledAt: Date): Promise<Booking>;
 }
