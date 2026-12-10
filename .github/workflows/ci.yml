@@ -28,6 +28,11 @@ jobs:
       TEST_DATABASE_URL: postgresql://event_booking:event_booking_local_only@localhost:5433/event_booking_test?schema=public
       DATABASE_URL: postgresql://event_booking:event_booking_local_only@localhost:5433/event_booking_test?schema=public
       JWT_SECRET: ci-only-secret-not-used-in-production
+      # Suites log in repeatedly; the production default (10/min)
+      # would throttle the tests themselves.
+      AUTH_THROTTLE_LIMIT: "10000"
+      ADMIN_EMAIL: admin@eventhub.local
+      ADMIN_PASSWORD: CiAdmin@12345
     defaults:
       run:
         working-directory: backend
@@ -46,12 +51,24 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
-      - name: Unit tests
-        run: npm test
+      - name: Unit tests with coverage thresholds
+        run: npm run test:cov
+      - name: Upload backend coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/coverage
+          if-no-files-found: error
       # Real-PostgreSQL e2e (auth, events, bookings, repository
-      # integration, concurrency) against the service container.
+      # integration, concurrency, seed) against the service container.
       - name: Apply migrations to the test database
         run: npx prisma migrate deploy
+      # Seed smoke: the production seed path must run cleanly and
+      # idempotently against a migrated database (run twice).
+      - name: Seed smoke test (idempotent)
+        run: |
+          npm run seed
+          npm run seed
       - name: E2E tests
         run: npm run test:e2e
 
