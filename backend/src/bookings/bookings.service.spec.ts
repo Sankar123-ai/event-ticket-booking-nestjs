@@ -1,10 +1,13 @@
 import { FakeClock } from '../common/clock';
 import { BookingStatus, Event, EventCategory } from '../common/domain-types';
 import {
+  BookingAlreadyCancelledError,
+  BookingNotFoundError,
   EventAlreadyStartedError,
   EventNotFoundError,
   InsufficientSeatsError,
   InvalidTicketCountError,
+  NotBookingOwnerError,
 } from '../common/domain-exceptions';
 import { FakeStore } from '../../test/fakes/fake-store';
 import { InMemoryBookingsRepository } from '../../test/fakes/in-memory-bookings.repository';
@@ -123,6 +126,77 @@ describe('BookingsService', () => {
       if (stored) stored.ticketPricePaise = 99900;
       expect(booking.totalPricePaise).toBe(159800);
       expect(store.bookings.get(booking.id)?.totalPricePaise).toBe(159800);
+    });
+  });
+
+  describe('cancelBooking', () => {
+    async function bookThree(): Promise<string> {
+      seedEvent(store);
+      const booking = await service.bookTickets('user-1', 'event-1', 3);
+      return booking.id;
+    }
+
+    it('cancels a booking and returns its seats', async () => {
+      const bookingId = await bookThree();
+      clock.set(new Date('2026-12-10T13:00:00.000Z'));
+      const cancelled = await service.cancelBooking('user-1', bookingId);
+      expect(cancelled.status).toBe(BookingStatus.CANCELLED);
+      expect(cancelled.cancelledAt?.toISOString()).toBe(
+        '2026-12-10T13:00:00.000Z',
+      );
+      expect(store.events.get('event-1')?.seatsAvailable).toBe(10);
+    });
+
+    it('forbids cancelling another user’s booking (403), seats unchanged', async () => {
+      const bookingId = await bookThree();
+      await expect(
+        service.cancelBooking('user-2', bookingId),
+      ).rejects.toThrow(NotBookingOwnerError);
+      expect(store.events.get('event-1')?.seatsAvailable).toBe(7);
+      expect(store.bookings.get(bookingId)?.status).toBe(
+        BookingStatus.CONFIRMED,
+      );
+    });
+
+    it('rejects cancelling the same booking twice (409)', async () => {
+      const bookingId = await bookThree();
+      await service.cancelBooking('user-1', bookingId);
+      await expect(
+        service.cancelBooking('user-1', bookingId),
+      ).rejects.toThrow(BookingAlreadyCancelledError);
+      expect(store.events.get('event-1')?.seatsAvailable).toBe(10);
+    });
+
+    it('rejects cancelling after the event has started (409)', async () => {
+      const bookingId = await bookThree();
+      clock.set(new Date('2026-12-20T18:00:00.000Z'));
+      await expect(
+        service.cancelBooking('user-1', bookingId),
+      ).rejects.toThrow(EventAlreadyStartedError);
+      expect(store.events.get('event-1')?.seatsAvailable).toBe(7);
+    });
+
+    it('throws 404 for an unknown booking', async () => {
+      await expect(
+        service.cancelBooking('user-1', 'missing'),
+      ).rejects.toThrow(BookingNotFoundError);
+    });
+  });
+
+  describe('listMyBookings', () => {
+    it('returns only the caller’s bookings, newest first', async () => {
+      seedEvent(store);
+      await service.bookTickets('user-1', 'event-1', 1);
+      clock.set(new Date('2026-12-10T13:00:00.000Z'));
+      await service.bookTickets('user-1', 'event-1', 2);
+      await service.bookTickets('user-2', 'event-1', 1);
+      const mine = await service.listMyBookings('user-1');
+      expect(mine.map((b) => b.tickets)).toEqual([2, 1]);
+      expect(mine.every((b) => b.userId === 'user-1')).toBe(true);
+    });
+
+    it('returns an empty list for a user with no bookings', async () => {
+      await expect(service.listMyBookings('nobody')).resolves.toEqual([]);
     });
   });
 });
