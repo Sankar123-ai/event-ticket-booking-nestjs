@@ -1,8 +1,4 @@
-import {
-  Booking,
-  Event,
-  User,
-} from '../../src/common/domain-types';
+import { Booking, Event, User } from '../../src/common/domain-types';
 
 /**
  * Shared in-memory store behind the fake repositories, so

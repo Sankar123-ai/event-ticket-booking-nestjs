@@ -124,7 +124,7 @@ describe('BookingsService', () => {
       // Simulate a concurrent booking draining the seats between
       // the availability check and the atomic decrement.
       const racingRepo = new InMemoryEventsRepository(store);
-      racingRepo.decrementSeatsIfAvailable = async () => false;
+      racingRepo.decrementSeatsIfAvailable = () => Promise.resolve(false);
       const racingService = new BookingsService(
         new InMemoryBookingsRepository(store),
         racingRepo,

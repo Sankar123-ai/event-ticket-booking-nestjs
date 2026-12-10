@@ -1,7 +1,4 @@
-import {
-  Booking,
-  BookingStatus,
-} from '../../src/common/domain-types';
+import { Booking, BookingStatus } from '../../src/common/domain-types';
 import { BookingsRepository } from '../../src/bookings/bookings.repository';
 import { clone, FakeStore } from './fake-store';
 
@@ -26,10 +23,7 @@ export class InMemoryBookingsRepository implements BookingsRepository {
       .map((booking) => clone(booking));
   }
 
-  async markCancelled(
-    id: string,
-    cancelledAt: Date,
-  ): Promise<Booking> {
+  async markCancelled(id: string, cancelledAt: Date): Promise<Booking> {
     const booking = this.store.bookings.get(id);
     if (!booking) throw new Error(`Booking ${id} not in fake store`);
     booking.status = BookingStatus.CANCELLED;
