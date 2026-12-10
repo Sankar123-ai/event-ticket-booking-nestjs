@@ -36,12 +36,33 @@ describe('AppModule wiring', () => {
     await moduleRef.close();
   });
 
-  it('fails loudly when a repository has no implementation bound', async () => {
-    // Phase 3 binds Prisma implementations; until then resolving a
-    // repository-backed service without an override must fail with
-    // a clear message instead of a cryptic DI error.
-    await expect(
-      Test.createTestingModule({ imports: [AppModule] }).compile(),
-    ).rejects.toThrow(/Phase 3/);
+  it('binds Prisma repositories by default', async () => {
+    // Phase 3: the repository tokens resolve to the Prisma
+    // implementations. PrismaService is stubbed so this unit test
+    // never opens a database connection.
+    const { PrismaService } = await import('./common/prisma.service');
+    const { PrismaEventsRepository } =
+      await import('./events/prisma-events.repository');
+    const { PrismaBookingsRepository } =
+      await import('./bookings/prisma-bookings.repository');
+    const { PrismaUsersRepository } =
+      await import('./users/prisma-users.repository');
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .compile();
+
+    expect(moduleRef.get(EVENTS_REPOSITORY)).toBeInstanceOf(
+      PrismaEventsRepository,
+    );
+    expect(moduleRef.get(BOOKINGS_REPOSITORY)).toBeInstanceOf(
+      PrismaBookingsRepository,
+    );
+    expect(moduleRef.get(USERS_REPOSITORY)).toBeInstanceOf(
+      PrismaUsersRepository,
+    );
+    await moduleRef.close();
   });
 });
