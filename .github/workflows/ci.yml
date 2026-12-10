@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (lint, unit tests)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: event_booking_test
+          POSTGRES_USER: event_booking
+          POSTGRES_PASSWORD: event_booking_local_only
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U event_booking -d event_booking_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://event_booking:event_booking_local_only@localhost:5433/event_booking_test?schema=public
+      DATABASE_URL: postgresql://event_booking:event_booking_local_only@localhost:5433/event_booking_test?schema=public
+      JWT_SECRET: ci-only-secret-not-used-in-production
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: Unit tests
+        run: npm test
+      # Phase 3 enables the e2e suite once the Prisma schema and
+      # migrations exist. Until then this step is intentionally
+      # gated off rather than fake-green: the scaffold e2e spec
+      # runs locally, but the real DB-backed e2e suite (including
+      # the concurrency test) needs migrations applied first.
+      - name: E2E tests (enabled in Phase 3)
+        if: false
+        run: |
+          npx prisma migrate deploy
+          npm run test:e2e
+
+  frontend:
+    name: Frontend (lint, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
