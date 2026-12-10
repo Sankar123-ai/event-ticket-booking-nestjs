@@ -32,4 +32,12 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-member-access': 'off',
     },
   },
+  {
+    // Fake repositories implement async ports synchronously in
+    // memory; requiring await there would add noise, not safety.
+    files: ['test/fakes/**/*.ts'],
+    rules: {
+      '@typescript-eslint/require-await': 'off',
+    },
+  },
 );
