@@ -213,4 +213,206 @@ describe('EventsService', () => {
       expect(store.events.size).toBe(0);
     });
   });
+
+  describe('listUpcomingEvents', () => {
+    beforeEach(async () => {
+      await service.createEvent(
+        validInput({
+          eventCode: 'PAST-1',
+          startsAt: '2026-12-09T18:00:00.000Z',
+        }),
+      );
+      await service.createEvent(
+        validInput({
+          eventCode: 'LATE-1',
+          startsAt: '2026-12-25T18:00:00.000Z',
+        }),
+      );
+      await service.createEvent(
+        validInput({
+          eventCode: 'SOON-1',
+          startsAt: '2026-12-12T18:00:00.000Z',
+        }),
+      );
+    });
+
+    it('returns upcoming events only, sorted by start time', async () => {
+      const page = await service.listUpcomingEvents();
+      expect(page.data.map((e) => e.eventCode)).toEqual([
+        'SOON-1',
+        'LATE-1',
+      ]);
+      expect(page.total).toBe(2);
+      expect(page.page).toBe(1);
+      expect(page.limit).toBe(12);
+    });
+
+    it('paginates with page and limit', async () => {
+      const page = await service.listUpcomingEvents({
+        page: 2,
+        limit: 1,
+      });
+      expect(page.data.map((e) => e.eventCode)).toEqual(['LATE-1']);
+      expect(page.total).toBe(2);
+      expect(page.page).toBe(2);
+      expect(page.limit).toBe(1);
+    });
+
+    it('rejects invalid pagination', async () => {
+      await expect(
+        service.listUpcomingEvents({ page: 0 }),
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        service.listUpcomingEvents({ limit: 51 }),
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        service.listUpcomingEvents({ limit: 1.5 }),
+      ).rejects.toThrow(ValidationError);
+    });
+  });
+
+  describe('searchEvents', () => {
+    beforeEach(async () => {
+      await service.createEvent(
+        validInput({
+          eventCode: 'CON-101',
+          name: 'Hyderabad Rock Fest',
+          venue: 'Hyderabad Arena',
+          category: EventCategory.CONCERT,
+          startsAt: '2026-12-20T18:00:00.000Z',
+          ticketPricePaise: 79900,
+        }),
+      );
+      await service.createEvent(
+        validInput({
+          eventCode: 'CNF-202',
+          name: 'DevCraft India Conference',
+          venue: 'HICC Convention Centre',
+          category: EventCategory.CONFERENCE,
+          startsAt: '2026-12-19T09:00:00.000Z',
+          ticketPricePaise: 249900,
+        }),
+      );
+      await service.createEvent(
+        validInput({
+          eventCode: 'THR-404',
+          name: 'A Midsummer Night Play',
+          venue: 'Ravindra Bharathi',
+          category: EventCategory.THEATRE,
+          startsAt: '2026-12-17T19:00:00.000Z',
+          ticketPricePaise: 35000,
+        }),
+      );
+      await service.createEvent(
+        validInput({
+          eventCode: 'OLD-999',
+          name: 'Yesterday Rock Show',
+          startsAt: '2026-12-01T18:00:00.000Z',
+        }),
+      );
+    });
+
+    it('matches q against name and code, case-insensitively', async () => {
+      const byName = await service.searchEvents({ q: 'rock fest' });
+      expect(byName.data.map((e) => e.eventCode)).toEqual([
+        'CON-101',
+      ]);
+      const byCode = await service.searchEvents({ q: 'cnf-202' });
+      expect(byCode.data.map((e) => e.eventCode)).toEqual([
+        'CNF-202',
+      ]);
+    });
+
+    it('filters by venue substring, case-insensitively', async () => {
+      const page = await service.searchEvents({ venue: 'hicc' });
+      expect(page.data.map((e) => e.eventCode)).toEqual(['CNF-202']);
+    });
+
+    it('filters by category', async () => {
+      const page = await service.searchEvents({
+        category: EventCategory.THEATRE,
+      });
+      expect(page.data.map((e) => e.eventCode)).toEqual(['THR-404']);
+    });
+
+    it('filters by date range and price range', async () => {
+      const byDate = await service.searchEvents({
+        dateFrom: '2026-12-19T00:00:00.000Z',
+        dateTo: '2026-12-21T00:00:00.000Z',
+      });
+      expect(byDate.data.map((e) => e.eventCode)).toEqual([
+        'CNF-202',
+        'CON-101',
+      ]);
+      const byPrice = await service.searchEvents({
+        minPricePaise: 50000,
+        maxPricePaise: 100000,
+      });
+      expect(byPrice.data.map((e) => e.eventCode)).toEqual([
+        'CON-101',
+      ]);
+    });
+
+    it('combines filters and never returns past events', async () => {
+      const page = await service.searchEvents({ q: 'rock' });
+      expect(page.data.map((e) => e.eventCode)).toEqual(['CON-101']);
+      const none = await service.searchEvents({
+        category: EventCategory.CONCERT,
+        venue: 'HICC',
+      });
+      expect(none.total).toBe(0);
+    });
+
+    it('rejects invalid filters', async () => {
+      await expect(
+        service.searchEvents({ category: 'opera' as EventCategory }),
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        service.searchEvents({
+          minPricePaise: 200000,
+          maxPricePaise: 100000,
+        }),
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        service.searchEvents({ dateFrom: 'not-a-date' }),
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        service.searchEvents({
+          dateFrom: '2026-12-21T00:00:00.000Z',
+          dateTo: '2026-12-19T00:00:00.000Z',
+        }),
+      ).rejects.toThrow(ValidationError);
+    });
+  });
+
+  describe('addSeats', () => {
+    it('increases seatsAvailable and advances updatedAt', async () => {
+      const created = await service.createEvent(validInput());
+      clock.set(new Date('2026-12-10T14:00:00.000Z'));
+      const updated = await service.addSeats(created.id, 50);
+      expect(updated.seatsAvailable).toBe(290);
+      expect(updated.updatedAt.toISOString()).toBe(
+        '2026-12-10T14:00:00.000Z',
+      );
+    });
+
+    it.each([0, -5, 2.5, '50', undefined])(
+      'rejects invalid seats value %p',
+      async (seats) => {
+        const created = await service.createEvent(validInput());
+        await expect(
+          service.addSeats(created.id, seats as number),
+        ).rejects.toThrow();
+        expect(store.events.get(created.id)?.seatsAvailable).toBe(
+          240,
+        );
+      },
+    );
+
+    it('throws 404 for an unknown event', async () => {
+      await expect(service.addSeats('missing', 10)).rejects.toThrow(
+        EventNotFoundError,
+      );
+    });
+  });
 });
