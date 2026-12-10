@@ -19,6 +19,21 @@ const HTTP_CODE_BY_STATUS: Record<number, string> = {
   [HttpStatus.TOO_MANY_REQUESTS]: 'TOO_MANY_REQUESTS',
 };
 
+function isMalformedJsonError(exception: unknown): boolean {
+  if (exception instanceof SyntaxError) return true;
+  if (exception instanceof HttpException && exception.getStatus() === 400) {
+    const cause = (exception as { cause?: unknown }).cause;
+    if (cause instanceof SyntaxError) return true;
+    // Domain validation errors never reach this branch (handled
+    // above), so a 400 framework message mentioning JSON can only
+    // be the body parser relaying a JSON.parse failure.
+    return /JSON|Unexpected token|double-quoted property name/i.test(
+      exception.message,
+    );
+  }
+  return false;
+}
+
 /**
  * Renders every error as { error: { code, message, details } }
  * (≈ a Spring @ControllerAdvice). Domain errors carry their own
@@ -40,6 +55,23 @@ export class HttpExceptionFilter implements ExceptionFilter {
           message: exception.message,
           details:
             exception instanceof ValidationError ? exception.details : [],
+        },
+      });
+      return;
+    }
+
+    // body-parser rejects malformed JSON before routing. Depending
+    // on the path it surfaces either as a raw SyntaxError (status
+    // 400, `body` attached) or wrapped in a 400 HttpException
+    // carrying the JSON.parse message. Both are client input
+    // errors, so render one stable message instead of leaking
+    // parser internals that change across Node versions.
+    if (isMalformedJsonError(exception)) {
+      response.status(HttpStatus.BAD_REQUEST).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Malformed JSON body',
+          details: [],
         },
       });
       return;
