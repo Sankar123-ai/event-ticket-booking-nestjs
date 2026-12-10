@@ -149,9 +149,9 @@ describe('BookingsService', () => {
 
     it('forbids cancelling another user’s booking (403), seats unchanged', async () => {
       const bookingId = await bookThree();
-      await expect(
-        service.cancelBooking('user-2', bookingId),
-      ).rejects.toThrow(NotBookingOwnerError);
+      await expect(service.cancelBooking('user-2', bookingId)).rejects.toThrow(
+        NotBookingOwnerError,
+      );
       expect(store.events.get('event-1')?.seatsAvailable).toBe(7);
       expect(store.bookings.get(bookingId)?.status).toBe(
         BookingStatus.CONFIRMED,
@@ -161,25 +161,25 @@ describe('BookingsService', () => {
     it('rejects cancelling the same booking twice (409)', async () => {
       const bookingId = await bookThree();
       await service.cancelBooking('user-1', bookingId);
-      await expect(
-        service.cancelBooking('user-1', bookingId),
-      ).rejects.toThrow(BookingAlreadyCancelledError);
+      await expect(service.cancelBooking('user-1', bookingId)).rejects.toThrow(
+        BookingAlreadyCancelledError,
+      );
       expect(store.events.get('event-1')?.seatsAvailable).toBe(10);
     });
 
     it('rejects cancelling after the event has started (409)', async () => {
       const bookingId = await bookThree();
       clock.set(new Date('2026-12-20T18:00:00.000Z'));
-      await expect(
-        service.cancelBooking('user-1', bookingId),
-      ).rejects.toThrow(EventAlreadyStartedError);
+      await expect(service.cancelBooking('user-1', bookingId)).rejects.toThrow(
+        EventAlreadyStartedError,
+      );
       expect(store.events.get('event-1')?.seatsAvailable).toBe(7);
     });
 
     it('throws 404 for an unknown booking', async () => {
-      await expect(
-        service.cancelBooking('user-1', 'missing'),
-      ).rejects.toThrow(BookingNotFoundError);
+      await expect(service.cancelBooking('user-1', 'missing')).rejects.toThrow(
+        BookingNotFoundError,
+      );
     });
   });
 

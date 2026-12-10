@@ -1,9 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '../common/clock';
 import {
+  BookingAlreadyCancelledError,
+  BookingNotFoundError,
   EventAlreadyStartedError,
   EventNotFoundError,
   InsufficientSeatsError,
+  NotBookingOwnerError,
 } from '../common/domain-exceptions';
 import { Booking, BookingStatus } from '../common/domain-types';
 import { IdGenerator } from '../common/id-generator';
@@ -70,5 +73,37 @@ export class BookingsService {
       status: BookingStatus.CONFIRMED,
       cancelledAt: null,
     });
+  }
+
+  /**
+   * Cancels a booking and returns its tickets to the event.
+   * Only the owner may cancel (403), only once (409), and only
+   * before the event starts (409). The status flip happens
+   * before seats are restored so a repeated cancel can never
+   * restore the same seats twice.
+   */
+  async cancelBooking(userId: string, bookingId: string): Promise<Booking> {
+    const booking = await this.bookings.findById(bookingId);
+    if (!booking) throw new BookingNotFoundError(bookingId);
+    if (booking.userId !== userId) {
+      throw new NotBookingOwnerError();
+    }
+    if (booking.status === BookingStatus.CANCELLED) {
+      throw new BookingAlreadyCancelledError();
+    }
+    const event = await this.events.findById(booking.eventId);
+    if (!event) throw new EventNotFoundError(booking.eventId);
+    const now = this.clock.now();
+    if (!isBookable(event, now)) {
+      throw new EventAlreadyStartedError();
+    }
+    const cancelled = await this.bookings.markCancelled(bookingId, now);
+    await this.events.incrementSeats(booking.eventId, booking.tickets, now);
+    return cancelled;
+  }
+
+  /** The caller's bookings, newest first. */
+  async listMyBookings(userId: string): Promise<Booking[]> {
+    return this.bookings.findByUserId(userId);
   }
 }
