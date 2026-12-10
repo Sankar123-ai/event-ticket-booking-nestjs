@@ -56,14 +56,7 @@ export class BookingsService {
     if (!isBookable(event, now)) {
       throw new EventAlreadyStartedError();
     }
-    const decremented = await this.events.decrementSeatsIfAvailable(
-      eventId,
-      tickets,
-    );
-    if (!decremented) {
-      throw new InsufficientSeatsError(tickets, event.seatsAvailable);
-    }
-    return this.bookings.create({
+    const booking: Booking = {
       id: this.ids.next(),
       userId,
       eventId,
@@ -72,15 +65,24 @@ export class BookingsService {
       bookedAt: now,
       status: BookingStatus.CONFIRMED,
       cancelledAt: null,
-    });
+    };
+    // One atomic repository operation: conditional seat decrement
+    // + booking insert in a single DB transaction (Phase 3), so a
+    // lost race can never leave seats decremented without a
+    // booking, or a booking without seats.
+    const created = await this.bookings.createWithSeatDecrement(booking);
+    if (!created) {
+      throw new InsufficientSeatsError(tickets, event.seatsAvailable);
+    }
+    return booking;
   }
 
   /**
    * Cancels a booking and returns its tickets to the event.
    * Only the owner may cancel (403), only once (409), and only
-   * before the event starts (409). The status flip happens
-   * before seats are restored so a repeated cancel can never
-   * restore the same seats twice.
+   * before the event starts (409). The status flip and seat
+   * restore are one atomic repository operation, so a repeated
+   * cancel can never restore the same seats twice.
    */
   async cancelBooking(userId: string, bookingId: string): Promise<Booking> {
     const booking = await this.bookings.findById(bookingId);
@@ -97,9 +99,7 @@ export class BookingsService {
     if (!isBookable(event, now)) {
       throw new EventAlreadyStartedError();
     }
-    const cancelled = await this.bookings.markCancelled(bookingId, now);
-    await this.events.incrementSeats(booking.eventId, booking.tickets, now);
-    return cancelled;
+    return this.bookings.cancelWithSeatRestore(booking, now);
   }
 
   /** The caller's bookings, newest first. */

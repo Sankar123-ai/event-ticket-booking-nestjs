@@ -6,9 +6,14 @@ import { clone, FakeStore } from './fake-store';
 export class InMemoryBookingsRepository implements BookingsRepository {
   constructor(private readonly store: FakeStore) {}
 
-  async create(booking: Booking): Promise<Booking> {
+  async createWithSeatDecrement(booking: Booking): Promise<boolean> {
+    const event = this.store.events.get(booking.eventId);
+    // Check, decrement and insert happen together, mirroring the
+    // conditional UPDATE + INSERT transaction in Prisma.
+    if (!event || event.seatsAvailable < booking.tickets) return false;
+    event.seatsAvailable -= booking.tickets;
     this.store.bookings.set(booking.id, clone(booking));
-    return clone(booking);
+    return true;
   }
 
   async findById(id: string): Promise<Booking | null> {
@@ -23,11 +28,16 @@ export class InMemoryBookingsRepository implements BookingsRepository {
       .map((booking) => clone(booking));
   }
 
-  async markCancelled(id: string, cancelledAt: Date): Promise<Booking> {
-    const booking = this.store.bookings.get(id);
-    if (!booking) throw new Error(`Booking ${id} not in fake store`);
-    booking.status = BookingStatus.CANCELLED;
-    booking.cancelledAt = new Date(cancelledAt.getTime());
-    return clone(booking);
+  async cancelWithSeatRestore(
+    booking: Booking,
+    cancelledAt: Date,
+  ): Promise<Booking> {
+    const stored = this.store.bookings.get(booking.id);
+    if (!stored) throw new Error(`Booking ${booking.id} not in fake store`);
+    stored.status = BookingStatus.CANCELLED;
+    stored.cancelledAt = new Date(cancelledAt.getTime());
+    const event = this.store.events.get(booking.eventId);
+    if (event) event.seatsAvailable += booking.tickets;
+    return clone(stored);
   }
 }

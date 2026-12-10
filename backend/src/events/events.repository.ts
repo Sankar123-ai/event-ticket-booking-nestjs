@@ -38,13 +38,6 @@ export interface EventsRepository {
     pagination: Pagination,
   ): Promise<Page<Event>>;
   /**
-   * Atomically decrement seats only if enough remain (the SQL
-   * equivalent is UPDATE ... SET seats = seats - n WHERE id = ?
-   * AND seats >= n). Returns false without changing anything
-   * when seats are insufficient — this is the oversell guard.
-   */
-  decrementSeatsIfAvailable(id: string, tickets: number): Promise<boolean>;
-  /**
    * Atomically adds seats and returns the updated event, so
    * callers never read-modify-write the seat count themselves.
    */

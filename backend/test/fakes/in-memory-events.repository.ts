@@ -56,18 +56,6 @@ export class InMemoryEventsRepository implements EventsRepository {
     };
   }
 
-  async decrementSeatsIfAvailable(
-    id: string,
-    tickets: number,
-  ): Promise<boolean> {
-    const event = this.store.events.get(id);
-    // Check-and-decrement happen together, mirroring the atomic
-    // conditional UPDATE the Prisma implementation will run.
-    if (!event || event.seatsAvailable < tickets) return false;
-    event.seatsAvailable -= tickets;
-    return true;
-  }
-
   async incrementSeats(
     id: string,
     tickets: number,
