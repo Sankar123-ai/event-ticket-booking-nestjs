@@ -23,9 +23,7 @@ describe('validateTicketCount', () => {
   );
 
   it('rejects more tickets than seats available (409)', () => {
-    expect(() => validateTicketCount(11, 10)).toThrow(
-      InsufficientSeatsError,
-    );
+    expect(() => validateTicketCount(11, 10)).toThrow(InsufficientSeatsError);
   });
 
   it('accepts exactly the remaining seats', () => {
@@ -84,21 +82,21 @@ describe('canCancel', () => {
   const started = { startsAt: new Date('2026-12-10T11:00:00.000Z') };
 
   it('allows cancelling a confirmed booking before the event starts', () => {
-    expect(
-      canCancel({ status: BookingStatus.CONFIRMED }, future, now),
-    ).toBe(true);
+    expect(canCancel({ status: BookingStatus.CONFIRMED }, future, now)).toBe(
+      true,
+    );
   });
 
   it('forbids cancelling an already-cancelled booking', () => {
-    expect(
-      canCancel({ status: BookingStatus.CANCELLED }, future, now),
-    ).toBe(false);
+    expect(canCancel({ status: BookingStatus.CANCELLED }, future, now)).toBe(
+      false,
+    );
   });
 
   it('forbids cancelling once the event has started', () => {
-    expect(
-      canCancel({ status: BookingStatus.CONFIRMED }, started, now),
-    ).toBe(false);
+    expect(canCancel({ status: BookingStatus.CONFIRMED }, started, now)).toBe(
+      false,
+    );
   });
 });
 
