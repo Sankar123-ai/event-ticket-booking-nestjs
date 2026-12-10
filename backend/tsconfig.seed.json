@@ -1,0 +1,1 @@
+{"compilerOptions":{"outDir":"./dist-seed","rootDir":"./prisma","types":["node"]},"exclude":["node_modules","dist","dist-seed"],"extends":"./tsconfig.json","include":["prisma/seed.ts"]}

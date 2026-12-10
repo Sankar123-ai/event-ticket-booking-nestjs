@@ -77,7 +77,9 @@ describe('seedDatabase (real test PostgreSQL)', () => {
 
   it('is idempotent: a second run creates no duplicates', async () => {
     await seedDatabase(prisma, env, now);
-    const first = await prisma.event.findMany({ orderBy: { eventCode: 'asc' } });
+    const first = await prisma.event.findMany({
+      orderBy: { eventCode: 'asc' },
+    });
     await seedDatabase(prisma, env, now);
     const second = await prisma.event.findMany({
       orderBy: { eventCode: 'asc' },

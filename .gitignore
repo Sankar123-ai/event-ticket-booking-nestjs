@@ -3,6 +3,7 @@ node_modules/
 
 # Build output
 dist/
+dist-seed/
 build/
 
 # Environment (keep .env.example committed, never real secrets)
