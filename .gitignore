@@ -12,6 +12,7 @@ build/
 
 # Test coverage
 coverage/
+coverage-e2e/
 
 # Logs
 *.log

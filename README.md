@@ -75,12 +75,18 @@ cd backend && npm run test:cov  # coverage report
 cd frontend && npm test         # Vitest + React Testing Library
 ```
 
-TODO(Phase 4/7): paste real coverage output.
+Real Phase 4 outputs: unit 126/126, e2e 69/69 (PostgreSQL);
+unit coverage services 97.43–100%, rules 100%; e2e coverage
+95.24% statements. Full tables in
+`docs/test-reports/backend-coverage.md` and
+`docs/test-reports/backend-test-report.md`. TODO(Phase 7):
+refresh these numbers for the final submission.
 
 ## API reference
 
-TODO(Phase 4/7): endpoint table. Interactive docs at `/api/docs`
-(Swagger) once Phase 4 lands.
+Interactive docs: Swagger UI at `/api/docs`, OpenAPI JSON at
+`/api/docs-json` (bearer auth supported in the UI).
+TODO(Phase 7): static endpoint table.
 
 ## Test report
 
