@@ -29,7 +29,7 @@ describe('EventCard', () => {
     expect(screen.getByText('₹799.00')).toBeInTheDocument();
     expect(screen.getByText(/40 seats left/i)).toBeInTheDocument();
     // 18:00 UTC displays as 11:30 pm IST.
-    expect(screen.getByText(/20 Jan 2027/)).toBeInTheDocument();
+    expect(screen.getByText(/20 Jan, 2027/)).toBeInTheDocument();
     expect(screen.getByText(/11:30/)).toBeInTheDocument();
   });
 

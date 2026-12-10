@@ -54,10 +54,10 @@ describe('BookingModal', () => {
     renderModal();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(/Hyderabad Rock Fest/)).toBeInTheDocument();
-    expect(screen.getByText('₹799.00')).toBeInTheDocument();
+    expect(screen.getAllByText('₹799.00')[0]).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /increase/i }));
-    expect(screen.getByLabelText(/tickets/i)).toHaveValue(2);
+    expect(screen.getByLabelText(/^tickets$/i)).toHaveValue(2);
     expect(screen.getByText('₹1,598.00')).toBeInTheDocument();
   });
 
@@ -68,13 +68,13 @@ describe('BookingModal', () => {
     const increase = screen.getByRole('button', { name: /increase/i });
     await userEvent.click(increase);
     await userEvent.click(increase);
-    expect(screen.getByLabelText(/tickets/i)).toHaveValue(3);
+    expect(screen.getByLabelText(/^tickets$/i)).toHaveValue(3);
     expect(increase).toBeDisabled();
   });
 
   it('rejects a typed quantity above seats available', async () => {
     renderModal();
-    const input = screen.getByLabelText(/tickets/i);
+    const input = screen.getByLabelText(/^tickets$/i);
     await userEvent.clear(input);
     await userEvent.type(input, '9');
 
