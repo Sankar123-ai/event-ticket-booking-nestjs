@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-seed
+coverage
+coverage-e2e
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+test
