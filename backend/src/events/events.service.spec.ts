@@ -1,8 +1,5 @@
 import { FakeClock } from '../common/clock';
-import {
-  EventCategory,
-  BookingStatus,
-} from '../common/domain-types';
+import { EventCategory, BookingStatus } from '../common/domain-types';
 import {
   EventCodeAlreadyExistsError,
   EventHasConfirmedBookingsError,
@@ -52,23 +49,17 @@ describe('EventsService', () => {
       const event = await service.createEvent(validInput());
       expect(event.id).toBe('id-1');
       expect(event.eventCode).toBe('CON-101');
-      expect(event.startsAt.toISOString()).toBe(
-        '2026-12-20T18:00:00.000Z',
-      );
+      expect(event.startsAt.toISOString()).toBe('2026-12-20T18:00:00.000Z');
       expect(event.createdAt).toEqual(NOW);
       expect(event.updatedAt).toEqual(NOW);
-      expect(store.events.get('id-1')?.name).toBe(
-        'Hyderabad Rock Fest',
-      );
+      expect(store.events.get('id-1')?.name).toBe('Hyderabad Rock Fest');
     });
 
     it('accepts a Date instance for startsAt', async () => {
       const event = await service.createEvent(
         validInput({ startsAt: new Date('2026-12-21T10:00:00.000Z') }),
       );
-      expect(event.startsAt.toISOString()).toBe(
-        '2026-12-21T10:00:00.000Z',
-      );
+      expect(event.startsAt.toISOString()).toBe('2026-12-21T10:00:00.000Z');
     });
 
     it('rejects a duplicate event code with 409', async () => {
@@ -93,9 +84,7 @@ describe('EventsService', () => {
         .createEvent(validInput(bad as Partial<CreateEventInput>))
         .catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ValidationError);
-      expect((err as ValidationError).details.length).toBeGreaterThan(
-        0,
-      );
+      expect((err as ValidationError).details.length).toBeGreaterThan(0);
       expect(store.events.size).toBe(0);
     });
 
@@ -111,9 +100,7 @@ describe('EventsService', () => {
   describe('getEvent', () => {
     it('returns the event by id', async () => {
       const created = await service.createEvent(validInput());
-      await expect(service.getEvent(created.id)).resolves.toEqual(
-        created,
-      );
+      await expect(service.getEvent(created.id)).resolves.toEqual(created);
     });
 
     it('throws 404 for an unknown id', async () => {
@@ -134,9 +121,7 @@ describe('EventsService', () => {
       expect(updated.name).toBe('Hyderabad Rock Fest II');
       expect(updated.ticketPricePaise).toBe(89900);
       expect(updated.eventCode).toBe('CON-101');
-      expect(updated.updatedAt.toISOString()).toBe(
-        '2026-12-10T13:00:00.000Z',
-      );
+      expect(updated.updatedAt.toISOString()).toBe('2026-12-10T13:00:00.000Z');
       expect(updated.createdAt).toEqual(NOW);
     });
 
