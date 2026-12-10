@@ -1,0 +1,72 @@
+// Event Ticket Booking System — PostgreSQL schema.
+// Money is integer paise (never floats). Dates are UTC.
+// Prisma enums are uppercase; the repository layer maps them to
+// the lowercase domain values the API exposes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum EventCategory {
+  CONCERT
+  CONFERENCE
+  SPORTS
+  THEATRE
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @db.Uuid
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(USER)
+  createdAt    DateTime
+  bookings     Booking[]
+}
+
+model Event {
+  id               String        @id @db.Uuid
+  eventCode        String        @unique
+  name             String
+  venue            String
+  category         EventCategory
+  startsAt         DateTime
+  ticketPricePaise Int
+  seatsAvailable   Int
+  createdAt        DateTime
+  updatedAt        DateTime
+  bookings         Booking[]
+
+  @@index([startsAt])
+}
+
+model Booking {
+  id              String        @id @db.Uuid
+  userId          String        @db.Uuid
+  eventId         String        @db.Uuid
+  tickets         Int
+  totalPricePaise Int
+  bookedAt        DateTime
+  status          BookingStatus @default(CONFIRMED)
+  cancelledAt     DateTime?
+  user            User          @relation(fields: [userId], references: [id])
+  event           Event         @relation(fields: [eventId], references: [id])
+
+  @@index([userId])
+  @@index([eventId])
+}
