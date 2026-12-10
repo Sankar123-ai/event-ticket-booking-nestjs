@@ -84,7 +84,10 @@ describe('HttpExceptionFilter', () => {
 
   it('renders unexpected errors as 500 without leaking internals', () => {
     const { args, status, json } = host();
-    filter.catch(new Error('db password is hunter2 at /srv/secret.ts:42'), args);
+    filter.catch(
+      new Error('db password is hunter2 at /srv/secret.ts:42'),
+      args,
+    );
     expect(status).toHaveBeenCalledWith(500);
     const body = json.mock.calls[0][0] as {
       error: { code: string; message: string; details: string[] };

@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { loadEnv } from './common/env';
 
@@ -27,4 +28,25 @@ export function configureApp(app: INestApplication): void {
       },
     }),
   );
+  setupSwagger(app);
+}
+
+/**
+ * OpenAPI documentation (≈ springdoc-openapi): UI at /api/docs,
+ * JSON at /api/docs-json. Decorators on controllers/DTOs describe
+ * the contract; zod schemas remain the runtime validators.
+ */
+function setupSwagger(app: INestApplication): void {
+  const config = new DocumentBuilder()
+    .setTitle('EventHub API')
+    .setDescription(
+      'Event Ticket Booking System API. Money is integer paise; ' +
+        'dates are ISO 8601 UTC. Errors use ' +
+        '{ error: { code, message, details } }.',
+    )
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('api/docs', app, document);
 }
