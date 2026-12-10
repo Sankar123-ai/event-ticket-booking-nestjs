@@ -1,5 +1,10 @@
 import { FakeClock } from '../common/clock';
-import { BookingStatus, Event, EventCategory } from '../common/domain-types';
+import {
+  Booking,
+  BookingStatus,
+  Event,
+  EventCategory,
+} from '../common/domain-types';
 import {
   BookingAlreadyCancelledError,
   BookingNotFoundError,
@@ -122,12 +127,16 @@ describe('BookingsService', () => {
     it('rejects when the atomic decrement loses a race for the last seats', async () => {
       seedEvent(store);
       // Simulate a concurrent booking draining the seats between
-      // the availability check and the atomic decrement.
-      const racingRepo = new InMemoryEventsRepository(store);
-      racingRepo.decrementSeatsIfAvailable = () => Promise.resolve(false);
+      // the availability check and the transactional seat guard:
+      // the repository's create-with-decrement reports the loss.
+      const racingBookings = new InMemoryBookingsRepository(store) as
+        InMemoryBookingsRepository & {
+          createWithSeatDecrement: (booking: Booking) => Promise<boolean>;
+        };
+      racingBookings.createWithSeatDecrement = () => Promise.resolve(false);
       const racingService = new BookingsService(
-        new InMemoryBookingsRepository(store),
-        racingRepo,
+        racingBookings,
+        new InMemoryEventsRepository(store),
         clock,
         new SequentialIdGenerator(),
       );
@@ -135,6 +144,7 @@ describe('BookingsService', () => {
         racingService.bookTickets('user-1', 'event-1', 2),
       ).rejects.toThrow(InsufficientSeatsError);
       expect(store.bookings.size).toBe(0);
+      expect(store.events.get('event-1')?.seatsAvailable).toBe(10);
     });
 
     it('snapshots the price at booking time', async () => {
