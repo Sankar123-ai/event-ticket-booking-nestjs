@@ -98,9 +98,18 @@ describe('Events API (e2e, real PostgreSQL)', () => {
   });
 
   it('lists upcoming events only, soonest first, paginated', async () => {
-    await createEvent({ eventCode: 'LATE-1', startsAt: '2027-02-01T10:00:00.000Z' });
-    await createEvent({ eventCode: 'SOON-1', startsAt: '2027-01-05T10:00:00.000Z' });
-    await createEvent({ eventCode: 'PAST-1', startsAt: '2020-01-01T10:00:00.000Z' });
+    await createEvent({
+      eventCode: 'LATE-1',
+      startsAt: '2027-02-01T10:00:00.000Z',
+    });
+    await createEvent({
+      eventCode: 'SOON-1',
+      startsAt: '2027-01-05T10:00:00.000Z',
+    });
+    await createEvent({
+      eventCode: 'PAST-1',
+      startsAt: '2020-01-01T10:00:00.000Z',
+    });
 
     const page1 = await request(app.getHttpServer())
       .get('/api/events?page=1&limit=1')
@@ -133,16 +142,24 @@ describe('Events API (e2e, real PostgreSQL)', () => {
       .get('/api/events/search?q=rock')
       .set('Authorization', `Bearer ${userToken}`)
       .expect(200);
-    expect(byQ.body.data.map((e: { eventCode: string }) => e.eventCode)).toEqual(['CON-101']);
+    const byQBody = byQ.body as { data: { eventCode: string }[] };
+    expect(byQBody.data.map((e) => e.eventCode)).toEqual(['CON-101']);
 
     const combined = await request(app.getHttpServer())
-      .get('/api/events/search?category=conference&venue=hicc&minPrice=200000&maxPrice=300000')
+      .get(
+        '/api/events/search?category=conference&venue=hicc&minPrice=200000&maxPrice=300000',
+      )
       .set('Authorization', `Bearer ${userToken}`)
       .expect(200);
-    expect(combined.body.data.map((e: { eventCode: string }) => e.eventCode)).toEqual(['CNF-202']);
+    const combinedBody = combined.body as {
+      data: { eventCode: string }[];
+    };
+    expect(combinedBody.data.map((e) => e.eventCode)).toEqual(['CNF-202']);
 
     const byDate = await request(app.getHttpServer())
-      .get('/api/events/search?dateFrom=2027-01-01T00:00:00.000Z&dateTo=2027-01-31T00:00:00.000Z')
+      .get(
+        '/api/events/search?dateFrom=2027-01-01T00:00:00.000Z&dateTo=2027-01-31T00:00:00.000Z',
+      )
       .set('Authorization', `Bearer ${userToken}`)
       .expect(200);
     expect(byDate.body.total).toBe(2);
