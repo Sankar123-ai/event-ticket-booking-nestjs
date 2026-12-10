@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { loadEnv } from './common/env';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './auth/roles.guard';
@@ -17,6 +19,23 @@ import { UsersModule } from './users/users.module';
 // (≈ Spring Security filter chain + @ControllerAdvice).
 @Module({
   imports: [
+    // Rate limiting ≈ a Bucket4j filter: only the auth routes opt
+    // in (see AuthController), so booking traffic is never limited
+    // by the credential-stuffing budget.
+    ThrottlerModule.forRootAsync({
+      useFactory: () => {
+        const env = loadEnv();
+        return {
+          throttlers: [
+            {
+              name: 'auth',
+              ttl: env.AUTH_THROTTLE_TTL_MS,
+              limit: env.AUTH_THROTTLE_LIMIT,
+            },
+          ],
+        };
+      },
+    }),
     CommonModule,
     AuthModule,
     EventsModule,

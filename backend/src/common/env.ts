@@ -11,6 +11,9 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('1d'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  // Auth rate limiting (≈ Bucket4j): attempts per IP per window.
+  AUTH_THROTTLE_LIMIT: z.coerce.number().int().min(1).default(10),
+  AUTH_THROTTLE_TTL_MS: z.coerce.number().int().min(1000).default(60000),
 });
 
 export type Env = z.infer<typeof envSchema>;
