@@ -119,6 +119,24 @@ describe('BookingsService', () => {
       );
     });
 
+    it('rejects when the atomic decrement loses a race for the last seats', async () => {
+      seedEvent(store);
+      // Simulate a concurrent booking draining the seats between
+      // the availability check and the atomic decrement.
+      const racingRepo = new InMemoryEventsRepository(store);
+      racingRepo.decrementSeatsIfAvailable = async () => false;
+      const racingService = new BookingsService(
+        new InMemoryBookingsRepository(store),
+        racingRepo,
+        clock,
+        new SequentialIdGenerator(),
+      );
+      await expect(
+        racingService.bookTickets('user-1', 'event-1', 2),
+      ).rejects.toThrow(InsufficientSeatsError);
+      expect(store.bookings.size).toBe(0);
+    });
+
     it('snapshots the price at booking time', async () => {
       seedEvent(store);
       const booking = await service.bookTickets('user-1', 'event-1', 2);
