@@ -244,4 +244,67 @@ describe('Events API (e2e, real PostgreSQL)', () => {
       .expect(409);
     expect(response.body.error.code).toBe('EVENT_HAS_CONFIRMED_BOOKINGS');
   });
+
+  // Phase 4 hardening: invalid query input is rejected (400),
+  // never silently clamped or ignored, so client bugs surface.
+  it.each([
+    ['bad category', '/api/events/search?category=opera'],
+    ['invalid dateFrom', '/api/events/search?dateFrom=not-a-date'],
+    ['invalid dateTo', '/api/events/search?dateTo=32-13-2027'],
+    ['negative minPrice', '/api/events/search?minPrice=-5'],
+    ['negative maxPrice', '/api/events/search?maxPrice=-1'],
+    ['fractional price', '/api/events/search?minPrice=10.5'],
+    [
+      'dateFrom after dateTo',
+      '/api/events/search?dateFrom=2027-02-01T00:00:00.000Z&dateTo=2027-01-01T00:00:00.000Z',
+    ],
+    ['page zero', '/api/events?page=0'],
+    ['negative page', '/api/events?page=-1'],
+    ['limit zero', '/api/events?limit=0'],
+    ['limit above cap', '/api/events?limit=51'],
+    ['non-numeric page', '/api/events?page=abc'],
+    ['non-numeric limit', '/api/events/search?limit=many'],
+    ['fractional limit', '/api/events?limit=2.5'],
+  ])('rejects %s with 400 in the standard shape', async (_label, url) => {
+    const response = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.details.length).toBeGreaterThan(0);
+  });
+
+  it('search q matches the event code, case-insensitively', async () => {
+    await createEvent();
+    await createEvent({ eventCode: 'CNF-202', name: 'DevCraft Conference' });
+    const response = await request(app.getHttpServer())
+      .get('/api/events/search?q=cnf-202')
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(200);
+    const body = response.body as { data: { eventCode: string }[] };
+    expect(body.data.map((e) => e.eventCode)).toEqual(['CNF-202']);
+  });
+
+  it('add-seats on a past event is allowed, but booking stays blocked', async () => {
+    const past = await createEvent({
+      eventCode: 'PAST-9',
+      startsAt: '2020-06-01T10:00:00.000Z',
+      seatsAvailable: 5,
+    });
+    // Decision: inventory may still grow (e.g. correcting a
+    // record); the past-event rule, not add-seats, blocks sales.
+    const topped = await request(app.getHttpServer())
+      .post(`/api/events/${past.id}/add-seats`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seats: 10 })
+      .expect(200);
+    expect(topped.body.seatsAvailable).toBe(15);
+
+    const booking = await request(app.getHttpServer())
+      .post(`/api/events/${past.id}/book`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 1 })
+      .expect(409);
+    expect(booking.body.error.code).toBe('EVENT_ALREADY_STARTED');
+  });
 });
