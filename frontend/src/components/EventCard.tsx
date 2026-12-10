@@ -29,7 +29,7 @@ export default function EventCard({ event, onBook, now }: EventCardProps) {
   const reason = started ? 'Already started' : soldOut ? 'Sold out' : null;
 
   return (
-    <article className="flex flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-100">
+    <article className="animate-fade-up flex flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-100">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-lg leading-snug font-bold text-slate-900">

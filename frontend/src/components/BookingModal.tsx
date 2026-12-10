@@ -90,7 +90,7 @@ export default function BookingModal({ event, onClose, onBooked }: BookingModalP
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-modal-title"
-        className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
+        className="animate-pop-in w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">

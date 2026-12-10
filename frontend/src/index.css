@@ -1,1 +1,73 @@
 @import "tailwindcss";
+
+/*
+ * EventHub design tokens.
+ *
+ * Palette: deep indigo/violet brand surfaces (header, hero,
+ * primary actions), warm amber as the single accent (logo mark,
+ * highlights), slate neutrals for content, and colour-coded
+ * category badges. Typography uses the system stack with strong
+ * weights — no webfont dependency, so the build and first paint
+ * never wait on a font download.
+ */
+
+@theme {
+  --font-sans:
+    ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #f8fafc;
+}
+
+::selection {
+  background-color: #c7d2fe;
+  color: #312e81;
+}
+
+/* Cards and dialogs rise in gently; disabled for reduced motion. */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.35s ease-out both;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 0.2s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-pop-in {
+    animation: none;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}
