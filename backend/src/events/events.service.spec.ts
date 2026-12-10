@@ -110,6 +110,28 @@ describe('EventsService', () => {
     });
   });
 
+  describe('getEventsByIds', () => {
+    it('returns a map of the events that exist, keyed by id', async () => {
+      const first = await service.createEvent(validInput());
+      const second = await service.createEvent(
+        validInput({ eventCode: 'CNF-202' }),
+      );
+      const byId = await service.getEventsByIds([
+        first.id,
+        second.id,
+        'missing',
+      ]);
+      expect(byId.get(first.id)?.eventCode).toBe('CON-101');
+      expect(byId.get(second.id)?.eventCode).toBe('CNF-202');
+      expect(byId.has('missing')).toBe(false);
+      expect(byId.size).toBe(2);
+    });
+
+    it('returns an empty map for no ids', async () => {
+      await expect(service.getEventsByIds([])).resolves.toEqual(new Map());
+    });
+  });
+
   describe('updateEvent', () => {
     it('updates fields and advances updatedAt', async () => {
       const created = await service.createEvent(validInput());
