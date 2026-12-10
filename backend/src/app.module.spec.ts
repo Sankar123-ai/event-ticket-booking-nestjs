@@ -30,9 +30,7 @@ describe('AppModule wiring', () => {
       .compile();
 
     expect(moduleRef.get(EventsService)).toBeInstanceOf(EventsService);
-    expect(moduleRef.get(BookingsService)).toBeInstanceOf(
-      BookingsService,
-    );
+    expect(moduleRef.get(BookingsService)).toBeInstanceOf(BookingsService);
     expect(moduleRef.get(UsersService)).toBeInstanceOf(UsersService);
     expect(moduleRef.get(CLOCK)).toBeInstanceOf(SystemClock);
     await moduleRef.close();
