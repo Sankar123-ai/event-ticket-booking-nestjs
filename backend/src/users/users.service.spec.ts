@@ -69,13 +69,14 @@ describe('UsersService', () => {
 
     it.each([
       ['empty name', { name: ' ', email: 'a@b.co', password: 'long-enough-1' }],
-      ['invalid email', { name: 'A', email: 'not-an-email', password: 'long-enough-1' }],
+      [
+        'invalid email',
+        { name: 'A', email: 'not-an-email', password: 'long-enough-1' },
+      ],
       ['short password', { name: 'A', email: 'a@b.co', password: 'short' }],
       ['7-char password', { name: 'A', email: 'a@b.co', password: '1234567' }],
     ])('rejects %s with a validation error', async (_label, input) => {
-      await expect(service.register(input)).rejects.toThrow(
-        ValidationError,
-      );
+      await expect(service.register(input)).rejects.toThrow(ValidationError);
       expect(store.users.size).toBe(0);
     });
 
