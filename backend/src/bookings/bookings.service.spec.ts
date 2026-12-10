@@ -1,9 +1,5 @@
 import { FakeClock } from '../common/clock';
-import {
-  BookingStatus,
-  Event,
-  EventCategory,
-} from '../common/domain-types';
+import { BookingStatus, Event, EventCategory } from '../common/domain-types';
 import {
   EventAlreadyStartedError,
   EventNotFoundError,
@@ -18,10 +14,7 @@ import { BookingsService } from './bookings.service';
 
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 
-function seedEvent(
-  store: FakeStore,
-  overrides: Partial<Event> = {},
-): Event {
+function seedEvent(store: FakeStore, overrides: Partial<Event> = {}): Event {
   const event: Event = {
     id: 'event-1',
     eventCode: 'CON-101',
@@ -75,11 +68,7 @@ describe('BookingsService', () => {
       async (tickets) => {
         seedEvent(store);
         await expect(
-          service.bookTickets(
-            'user-1',
-            'event-1',
-            tickets as number,
-          ),
+          service.bookTickets('user-1', 'event-1', tickets as number),
         ).rejects.toThrow(InvalidTicketCountError);
         expect(store.events.get('event-1')?.seatsAvailable).toBe(10);
         expect(store.bookings.size).toBe(0);
@@ -99,32 +88,32 @@ describe('BookingsService', () => {
       seedEvent(store);
       await service.bookTickets('user-1', 'event-1', 10);
       expect(store.events.get('event-1')?.seatsAvailable).toBe(0);
-      await expect(
-        service.bookTickets('user-2', 'event-1', 1),
-      ).rejects.toThrow(InsufficientSeatsError);
+      await expect(service.bookTickets('user-2', 'event-1', 1)).rejects.toThrow(
+        InsufficientSeatsError,
+      );
     });
 
     it('rejects booking an event that has already started (409)', async () => {
       seedEvent(store, {
         startsAt: new Date('2026-12-10T11:59:59.000Z'),
       });
-      await expect(
-        service.bookTickets('user-1', 'event-1', 1),
-      ).rejects.toThrow(EventAlreadyStartedError);
+      await expect(service.bookTickets('user-1', 'event-1', 1)).rejects.toThrow(
+        EventAlreadyStartedError,
+      );
       expect(store.events.get('event-1')?.seatsAvailable).toBe(10);
     });
 
     it('rejects booking at the exact start instant', async () => {
       seedEvent(store, { startsAt: NOW });
-      await expect(
-        service.bookTickets('user-1', 'event-1', 1),
-      ).rejects.toThrow(EventAlreadyStartedError);
+      await expect(service.bookTickets('user-1', 'event-1', 1)).rejects.toThrow(
+        EventAlreadyStartedError,
+      );
     });
 
     it('throws 404 for an unknown event', async () => {
-      await expect(
-        service.bookTickets('user-1', 'missing', 1),
-      ).rejects.toThrow(EventNotFoundError);
+      await expect(service.bookTickets('user-1', 'missing', 1)).rejects.toThrow(
+        EventNotFoundError,
+      );
     });
 
     it('snapshots the price at booking time', async () => {
@@ -133,10 +122,7 @@ describe('BookingsService', () => {
       const stored = store.events.get('event-1');
       if (stored) stored.ticketPricePaise = 99900;
       expect(booking.totalPricePaise).toBe(159800);
-      expect(store.bookings.get(booking.id)?.totalPricePaise).toBe(
-        159800,
-      );
+      expect(store.bookings.get(booking.id)?.totalPricePaise).toBe(159800);
     });
   });
-
 });
