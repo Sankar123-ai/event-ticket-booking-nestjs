@@ -44,6 +44,10 @@ export interface EventsRepository {
    * when seats are insufficient — this is the oversell guard.
    */
   decrementSeatsIfAvailable(id: string, tickets: number): Promise<boolean>;
-  incrementSeats(id: string, tickets: number): Promise<void>;
+  /**
+   * Atomically adds seats and returns the updated event, so
+   * callers never read-modify-write the seat count themselves.
+   */
+  incrementSeats(id: string, tickets: number, updatedAt: Date): Promise<Event>;
   hasConfirmedBookings(eventId: string): Promise<boolean>;
 }

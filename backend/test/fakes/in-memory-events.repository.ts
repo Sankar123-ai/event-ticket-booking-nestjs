@@ -1,8 +1,4 @@
-import {
-  BookingStatus,
-  Event,
-  Page,
-} from '../../src/common/domain-types';
+import { BookingStatus, Event, Page } from '../../src/common/domain-types';
 import {
   EventSearchFilters,
   EventsRepository,
@@ -72,9 +68,16 @@ export class InMemoryEventsRepository implements EventsRepository {
     return true;
   }
 
-  async incrementSeats(id: string, tickets: number): Promise<void> {
+  async incrementSeats(
+    id: string,
+    tickets: number,
+    updatedAt: Date,
+  ): Promise<Event> {
     const event = this.store.events.get(id);
-    if (event) event.seatsAvailable += tickets;
+    if (!event) throw new Error(`Event ${id} not in fake store`);
+    event.seatsAvailable += tickets;
+    event.updatedAt = new Date(updatedAt.getTime());
+    return clone(event);
   }
 
   async hasConfirmedBookings(eventId: string): Promise<boolean> {
@@ -90,10 +93,7 @@ export class InMemoryEventsRepository implements EventsRepository {
   }
 }
 
-function matchesFilters(
-  event: Event,
-  filters: EventSearchFilters,
-): boolean {
+function matchesFilters(event: Event, filters: EventSearchFilters): boolean {
   if (filters.q) {
     const q = filters.q.toLowerCase();
     const inName = event.name.toLowerCase().includes(q);
@@ -115,10 +115,7 @@ function matchesFilters(
   ) {
     return false;
   }
-  if (
-    filters.dateTo &&
-    event.startsAt.getTime() > filters.dateTo.getTime()
-  ) {
+  if (filters.dateTo && event.startsAt.getTime() > filters.dateTo.getTime()) {
     return false;
   }
   if (

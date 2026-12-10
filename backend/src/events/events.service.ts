@@ -7,11 +7,12 @@ import {
   EventNotFoundError,
   SeatsUpdateNotAllowedError,
 } from '../common/domain-exceptions';
-import { Event, EventCategory } from '../common/domain-types';
+import { Event, EventCategory, Page } from '../common/domain-types';
 import { IdGenerator } from '../common/id-generator';
 import { CLOCK, EVENTS_REPOSITORY, ID_GENERATOR } from '../common/tokens';
 import { parseInput } from '../common/validation';
-import { EventsRepository } from './events.repository';
+import { validateAddSeats } from '../bookings/booking.rules';
+import { EventSearchFilters, EventsRepository } from './events.repository';
 
 export interface CreateEventInput {
   eventCode: string;
@@ -50,6 +51,57 @@ const createEventSchema = z.object({
 });
 
 const updateEventSchema = createEventSchema.partial();
+
+export interface PaginationInput {
+  page?: number;
+  limit?: number;
+}
+
+export interface SearchEventsInput extends PaginationInput {
+  q?: string;
+  venue?: string;
+  category?: EventCategory;
+  dateFrom?: Date | string;
+  dateTo?: Date | string;
+  minPricePaise?: number;
+  maxPricePaise?: number;
+}
+
+const paginationSchema = z.object({
+  page: z.number().int().min(1).default(1),
+  limit: z.number().int().min(1).max(50).default(12),
+});
+
+const searchSchema = paginationSchema
+  .extend({
+    q: z.string().trim().min(1).optional(),
+    venue: z.string().trim().min(1).optional(),
+    category: categorySchema.optional(),
+    dateFrom: z.coerce.date({ error: 'must be a valid date' }).optional(),
+    dateTo: z.coerce.date({ error: 'must be a valid date' }).optional(),
+    minPricePaise: z.number().int().min(0).optional(),
+    maxPricePaise: z.number().int().min(0).optional(),
+  })
+  .refine(
+    (v) =>
+      v.minPricePaise === undefined ||
+      v.maxPricePaise === undefined ||
+      v.minPricePaise <= v.maxPricePaise,
+    {
+      message: 'minPricePaise must not exceed maxPricePaise',
+      path: ['minPricePaise'],
+    },
+  )
+  .refine(
+    (v) =>
+      v.dateFrom === undefined ||
+      v.dateTo === undefined ||
+      v.dateFrom.getTime() <= v.dateTo.getTime(),
+    {
+      message: 'dateFrom must not be after dateTo',
+      path: ['dateFrom'],
+    },
+  );
 
 // @Injectable ≈ Spring @Service: business logic, no HTTP knowledge.
 @Injectable()
@@ -131,5 +183,48 @@ export class EventsService {
       throw new EventHasConfirmedBookingsError();
     }
     await this.events.delete(id);
+  }
+
+  /**
+   * Upcoming events only (startsAt > now), soonest first,
+   * paginated. Defaults: page 1, limit 12, limit capped at 50.
+   */
+  async listUpcomingEvents(
+    pagination: PaginationInput = {},
+  ): Promise<Page<Event>> {
+    const { page, limit } = parseInput(paginationSchema, pagination);
+    return this.events.listUpcoming(this.clock.now(), {}, { page, limit });
+  }
+
+  /**
+   * Filtered upcoming-event search. Filters combine (AND);
+   * invalid ranges are rejected instead of silently matching
+   * everything, so client bugs surface early.
+   */
+  async searchEvents(input: SearchEventsInput = {}): Promise<Page<Event>> {
+    const parsed = parseInput(searchSchema, input);
+    const filters: EventSearchFilters = {
+      q: parsed.q,
+      venue: parsed.venue,
+      category: parsed.category,
+      dateFrom: parsed.dateFrom,
+      dateTo: parsed.dateTo,
+      minPricePaise: parsed.minPricePaise,
+      maxPricePaise: parsed.maxPricePaise,
+    };
+    return this.events.listUpcoming(this.clock.now(), filters, {
+      page: parsed.page,
+      limit: parsed.limit,
+    });
+  }
+
+  /**
+   * Adds seats to an event — the only way inventory grows
+   * outside cancellations (see the seat policy on updateEvent).
+   */
+  async addSeats(id: string, seats: number): Promise<Event> {
+    await this.getEvent(id);
+    validateAddSeats(seats);
+    return this.events.incrementSeats(id, seats, this.clock.now());
   }
 }

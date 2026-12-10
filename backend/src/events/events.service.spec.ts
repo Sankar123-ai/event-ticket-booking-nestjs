@@ -238,10 +238,7 @@ describe('EventsService', () => {
 
     it('returns upcoming events only, sorted by start time', async () => {
       const page = await service.listUpcomingEvents();
-      expect(page.data.map((e) => e.eventCode)).toEqual([
-        'SOON-1',
-        'LATE-1',
-      ]);
+      expect(page.data.map((e) => e.eventCode)).toEqual(['SOON-1', 'LATE-1']);
       expect(page.total).toBe(2);
       expect(page.page).toBe(1);
       expect(page.limit).toBe(12);
@@ -259,15 +256,15 @@ describe('EventsService', () => {
     });
 
     it('rejects invalid pagination', async () => {
-      await expect(
-        service.listUpcomingEvents({ page: 0 }),
-      ).rejects.toThrow(ValidationError);
-      await expect(
-        service.listUpcomingEvents({ limit: 51 }),
-      ).rejects.toThrow(ValidationError);
-      await expect(
-        service.listUpcomingEvents({ limit: 1.5 }),
-      ).rejects.toThrow(ValidationError);
+      await expect(service.listUpcomingEvents({ page: 0 })).rejects.toThrow(
+        ValidationError,
+      );
+      await expect(service.listUpcomingEvents({ limit: 51 })).rejects.toThrow(
+        ValidationError,
+      );
+      await expect(service.listUpcomingEvents({ limit: 1.5 })).rejects.toThrow(
+        ValidationError,
+      );
     });
   });
 
@@ -314,13 +311,9 @@ describe('EventsService', () => {
 
     it('matches q against name and code, case-insensitively', async () => {
       const byName = await service.searchEvents({ q: 'rock fest' });
-      expect(byName.data.map((e) => e.eventCode)).toEqual([
-        'CON-101',
-      ]);
+      expect(byName.data.map((e) => e.eventCode)).toEqual(['CON-101']);
       const byCode = await service.searchEvents({ q: 'cnf-202' });
-      expect(byCode.data.map((e) => e.eventCode)).toEqual([
-        'CNF-202',
-      ]);
+      expect(byCode.data.map((e) => e.eventCode)).toEqual(['CNF-202']);
     });
 
     it('filters by venue substring, case-insensitively', async () => {
@@ -348,9 +341,7 @@ describe('EventsService', () => {
         minPricePaise: 50000,
         maxPricePaise: 100000,
       });
-      expect(byPrice.data.map((e) => e.eventCode)).toEqual([
-        'CON-101',
-      ]);
+      expect(byPrice.data.map((e) => e.eventCode)).toEqual(['CON-101']);
     });
 
     it('combines filters and never returns past events', async () => {
@@ -391,9 +382,7 @@ describe('EventsService', () => {
       clock.set(new Date('2026-12-10T14:00:00.000Z'));
       const updated = await service.addSeats(created.id, 50);
       expect(updated.seatsAvailable).toBe(290);
-      expect(updated.updatedAt.toISOString()).toBe(
-        '2026-12-10T14:00:00.000Z',
-      );
+      expect(updated.updatedAt.toISOString()).toBe('2026-12-10T14:00:00.000Z');
     });
 
     it.each([0, -5, 2.5, '50', undefined])(
@@ -403,9 +392,7 @@ describe('EventsService', () => {
         await expect(
           service.addSeats(created.id, seats as number),
         ).rejects.toThrow();
-        expect(store.events.get(created.id)?.seatsAvailable).toBe(
-          240,
-        );
+        expect(store.events.get(created.id)?.seatsAvailable).toBe(240);
       },
     );
 
