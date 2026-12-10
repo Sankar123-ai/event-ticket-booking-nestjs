@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/auth-context';
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return `rounded-full px-3.5 py-1.5 text-sm font-semibold transition focus:ring-4 focus:ring-white/30 focus:outline-none ${

@@ -7,7 +7,7 @@ import type {
 } from '../api/types';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EventForm from '../components/EventForm';
-import { useToast } from '../components/Toasts';
+import { useToast } from '../components/toast-context';
 import { formatDateTimeIST } from '../utils/dates';
 import { formatPaise } from '../utils/money';
 
@@ -45,9 +45,29 @@ export default function AdminPage() {
     }
   }, []);
 
+  // Initial load via promise callbacks (state updates stay out
+  // of the effect body); load() remains for post-mutation refresh.
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    eventsApi
+      .list(1, ADMIN_LIST_LIMIT)
+      .then((result) => {
+        if (!active) return;
+        setEvents(result.data);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : 'Could not load events. Please try again.',
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleFormSubmit(
     payload: CreateEventPayload | UpdateEventPayload,

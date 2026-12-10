@@ -25,6 +25,6 @@ export function validateRequired(
   return value.trim() === '' ? `${label} is required` : undefined;
 }
 
-export function hasErrors(errors: Record<string, string | undefined>): boolean {
+export function hasErrors<T extends object>(errors: T): boolean {
   return Object.values(errors).some(Boolean);
 }

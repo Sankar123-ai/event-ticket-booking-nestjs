@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiError, bookingsApi } from '../api/client';
 import type { Booking } from '../api/types';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { useToast } from '../components/Toasts';
+import { useToast } from '../components/toast-context';
 import { formatDateTimeIST, hasStarted } from '../utils/dates';
 import { formatPaise } from '../utils/money';
 

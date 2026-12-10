@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ApiError, eventsApi } from '../api/client';
 import type { EventItem, PagedEvents } from '../api/types';
@@ -6,7 +6,7 @@ import BookingModal from '../components/BookingModal';
 import EventCard from '../components/EventCard';
 import Pagination from '../components/Pagination';
 import SearchBar, { type SearchFilters } from '../components/SearchBar';
-import { useToast } from '../components/Toasts';
+import { useToast } from '../components/toast-context';
 
 const PAGE_LIMIT = 12;
 
@@ -47,7 +47,7 @@ export default function DashboardPage() {
   const [filters, setFilters] = useState<SearchFilters>({});
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<PagedEvents | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [completedKey, setCompletedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bookingEvent, setBookingEvent] = useState<EventItem | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -62,29 +62,38 @@ export default function DashboardPage() {
     }
   }, [location.state, pushToast]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const hasFilters = Object.keys(filters).length > 0;
-      const data = hasFilters
-        ? await eventsApi.search({ ...filters, page, limit: PAGE_LIMIT })
-        : await eventsApi.list(page, PAGE_LIMIT);
-      setResult(data);
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : 'Could not load events. Please try again.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, page]);
+  // Loading is derived: the current request key differs from the
+  // last completed one. State updates happen only in promise
+  // callbacks, never synchronously in the effect body.
+  const requestKey = JSON.stringify({ filters, page, refreshKey });
+  const loading = completedKey !== requestKey;
 
   useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+    let active = true;
+    const hasFilters = Object.keys(filters).length > 0;
+    const request = hasFilters
+      ? eventsApi.search({ ...filters, page, limit: PAGE_LIMIT })
+      : eventsApi.list(page, PAGE_LIMIT);
+    request
+      .then((data) => {
+        if (!active) return;
+        setResult(data);
+        setError(null);
+        setCompletedKey(requestKey);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : 'Could not load events. Please try again.',
+        );
+        setCompletedKey(requestKey);
+      });
+    return () => {
+      active = false;
+    };
+  }, [filters, page, refreshKey, requestKey]);
 
   function handleSearch(nextFilters: SearchFilters) {
     setFilters(nextFilters);

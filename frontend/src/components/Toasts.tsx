@@ -1,26 +1,17 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
-
-export type ToastKind = 'success' | 'error' | 'info';
+import { ToastContext, type ToastKind } from './toast-context';
 
 interface Toast {
   id: number;
   kind: ToastKind;
   message: string;
 }
-
-interface ToastContextValue {
-  pushToast: (kind: ToastKind, message: string) => void;
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null);
 
 const KIND_STYLES: Record<ToastKind, string> = {
   success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
@@ -78,12 +69,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
-}
-
-export function useToast(): ToastContextValue {
-  const context = useContext(ToastContext);
-  if (!context) {
-    throw new Error('useToast must be used within ToastProvider');
-  }
-  return context;
 }

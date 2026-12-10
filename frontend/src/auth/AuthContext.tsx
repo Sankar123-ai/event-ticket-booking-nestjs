@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -9,6 +7,7 @@ import {
 } from 'react';
 import { authApi, SESSION_KEY, setUnauthorizedHandler } from '../api/client';
 import type { AuthResponse, User } from '../api/types';
+import { AuthContext, type AuthContextValue } from './auth-context';
 
 /**
  * Session state for the SPA.
@@ -28,16 +27,6 @@ interface Session {
   accessToken: string;
   user: User;
 }
-
-interface AuthContextValue {
-  user: User | null;
-  isAdmin: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
 
 function loadSession(): Session | null {
   try {
@@ -107,12 +96,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthContextValue {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within AuthProvider');
-  }
-  return context;
 }
