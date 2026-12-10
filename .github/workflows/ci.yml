@@ -8,7 +8,7 @@ on:
 
 jobs:
   backend:
-    name: Backend (lint, unit tests)
+    name: Backend (lint, unit + e2e tests)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -40,22 +40,20 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate
       - name: Lint
         run: npm run lint
       - name: Build
         run: npm run build
       - name: Unit tests
         run: npm test
-      # Phase 3 enables the e2e suite once the Prisma schema and
-      # migrations exist. Until then this step is intentionally
-      # gated off rather than fake-green: the scaffold e2e spec
-      # runs locally, but the real DB-backed e2e suite (including
-      # the concurrency test) needs migrations applied first.
-      - name: E2E tests (enabled in Phase 3)
-        if: false
-        run: |
-          npx prisma migrate deploy
-          npm run test:e2e
+      # Real-PostgreSQL e2e (auth, events, bookings, repository
+      # integration, concurrency) against the service container.
+      - name: Apply migrations to the test database
+        run: npx prisma migrate deploy
+      - name: E2E tests
+        run: npm run test:e2e
 
   frontend:
     name: Frontend (lint, tests, build)
