@@ -20,6 +20,13 @@ export class InMemoryEventsRepository implements EventsRepository {
     return found ? clone(found) : null;
   }
 
+  async findByIds(ids: string[]): Promise<Event[]> {
+    return ids
+      .map((id) => this.store.events.get(id))
+      .filter((event): event is Event => event !== undefined)
+      .map((event) => clone(event));
+  }
+
   async findByCode(eventCode: string): Promise<Event | null> {
     for (const event of this.store.events.values()) {
       if (event.eventCode === eventCode) return clone(event);

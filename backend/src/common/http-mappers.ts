@@ -30,7 +30,28 @@ export function toEventResponse(event: Event) {
   };
 }
 
-export function toBookingResponse(booking: Booking, event: Event) {
+export interface EventSummary {
+  id: string;
+  eventCode: string;
+  name: string;
+  venue: string;
+  startsAt: string;
+}
+
+export function toEventSummary(event: Event): EventSummary {
+  return {
+    id: event.id,
+    eventCode: event.eventCode,
+    name: event.name,
+    venue: event.venue,
+    startsAt: event.startsAt.toISOString(),
+  };
+}
+
+export function toBookingResponse(
+  booking: Booking,
+  event: Event | EventSummary,
+) {
   return {
     id: booking.id,
     userId: booking.userId,
@@ -40,12 +61,6 @@ export function toBookingResponse(booking: Booking, event: Event) {
     bookedAt: booking.bookedAt.toISOString(),
     status: booking.status,
     cancelledAt: booking.cancelledAt?.toISOString() ?? null,
-    event: {
-      id: event.id,
-      eventCode: event.eventCode,
-      name: event.name,
-      venue: event.venue,
-      startsAt: event.startsAt.toISOString(),
-    },
+    event: 'ticketPricePaise' in event ? toEventSummary(event) : event,
   };
 }

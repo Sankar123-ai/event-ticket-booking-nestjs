@@ -141,6 +141,17 @@ export class EventsService {
   }
 
   /**
+   * Batch lookup keyed by id, for enriching booking summaries
+   * without an N+1. Unknown ids are simply absent from the map
+   * (a booking can outlive its event once cancelled).
+   */
+  async getEventsByIds(ids: string[]): Promise<Map<string, Event>> {
+    if (ids.length === 0) return new Map();
+    const found = await this.events.findByIds([...new Set(ids)]);
+    return new Map(found.map((event) => [event.id, event]));
+  }
+
+  /**
    * Updates an event's details. Keeping its own code is fine;
    * taking another event's code is a 409. seatsAvailable is
    * rejected here on purpose: seats change only via add-seats,

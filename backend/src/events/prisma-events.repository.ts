@@ -92,6 +92,15 @@ export class PrismaEventsRepository implements EventsRepository {
     return row ? toDomain(row) : null;
   }
 
+  async findByIds(ids: string[]): Promise<Event[]> {
+    const valid = ids.filter(isUuid);
+    if (valid.length === 0) return [];
+    const rows = await this.prisma.event.findMany({
+      where: { id: { in: valid } },
+    });
+    return rows.map(toDomain);
+  }
+
   async findByCode(eventCode: string): Promise<Event | null> {
     const row = await this.prisma.event.findUnique({
       where: { eventCode },

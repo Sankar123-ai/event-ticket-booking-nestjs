@@ -25,6 +25,8 @@ export interface Pagination {
 export interface EventsRepository {
   create(event: Event): Promise<Event>;
   findById(id: string): Promise<Event | null>;
+  /** Batch lookup for summary enrichment; missing ids are omitted. */
+  findByIds(ids: string[]): Promise<Event[]>;
   findByCode(eventCode: string): Promise<Event | null>;
   update(event: Event): Promise<Event>;
   delete(id: string): Promise<void>;
