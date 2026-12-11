@@ -49,22 +49,41 @@ sessionStorage JWT trade-off vs httpOnly cookies, UTC dates.
 
 ## Setup
 
-TODO(Phase 6/7): full local setup. Current Phase 1 state:
+Option A — everything in Docker:
 
 ```bash
-# Databases (app + test) via Docker
-docker compose up -d
+docker compose --profile full up --build
+# SPA http://localhost:8080 · API http://localhost:4000/api/health
+docker compose exec backend sh -c \
+  "ADMIN_EMAIL=admin@eventhub.local ADMIN_PASSWORD='Admin@12345' node dist-seed/seed.js"
+```
 
-# Backend
-cd backend && npm install && cp .env.example .env && npm run start:dev
+Option B — databases in Docker, apps on the host:
 
-# Frontend
-cd frontend && npm install && cp .env.example .env && npm run dev
+```bash
+docker compose up -d   # db + db-test only
+
+cd backend
+cp .env.example .env
+npm ci && npx prisma generate && npx prisma migrate deploy
+npm run seed           # admin + demo user + 15 events (idempotent)
+npm run start:dev      # API on :4000
+
+cd ../frontend
+npm ci && npm run dev  # SPA on :5173
 ```
 
 Environment variables are documented in `backend/.env.example`
-and `frontend/.env.example`. The admin account is created by the
-seed script from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (Phase 6).
+and `frontend/.env.example`. The seed reads `ADMIN_EMAIL` /
+`ADMIN_PASSWORD` (required) plus optional `ADMIN_NAME` and
+`DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD`; re-running it is safe
+and never resets seats on events that already have bookings.
+
+> Docker note: the images were authored and their build-stage
+> commands verified directly, but `docker build` itself was not
+> run during development (no Docker on the dev machine).
+> TODO(Phase 7): confirm a clean `docker compose --profile full
+> up --build` on a Docker-enabled machine.
 
 ## Tests & coverage
 
@@ -101,8 +120,12 @@ mobile view.
 
 ## Live demo
 
-TODO(Phase 6): deployed URLs (backend + managed PostgreSQL,
-frontend on Vercel/Netlify) with step-by-step deployment notes.
+Not deployed yet — deployment needs the repo owner's Render and
+Vercel accounts. Config is committed (`render.yaml`,
+`frontend/vercel.json`, `frontend/netlify.toml`) with
+step-by-step instructions in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). TODO(owner): deploy
+and replace this section with the real URLs.
 
 ## My AI Usage
 
