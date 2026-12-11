@@ -418,20 +418,41 @@ frontend URL → verify `/api/health` → seed production.
 
 ## My AI Usage
 
-**Tool used:** Muse (Muse Spark) via Muse — the only
-AI tool used on this kata. The complete, unedited session
-history is exported in `prompts/`, and every commit made with
-AI assistance carries a
-`Co-authored-by: Muse (Muse Spark) <AI@users.noreply.github.com>`
-trailer.
+**Tools used:** two AI tools were used on this kata, in
+different roles:
+
+- **ChatGPT** — I used it while preparing and refining the
+  detailed project brief and requirements: the stack choice,
+  the strict per-behaviour TDD process, the decided policies
+  (integer paise, seat-update and delete policies,
+  admin provisioning, pagination rules) and the phase plan
+  that I then handed to my coding assistant.
+- **Muse (Muse Spark) via Muse** — the
+  pair-programming assistant that implemented the project
+  test-first in phases under my direction, from the brief
+  above. Every commit made with its assistance carries a
+  `Co-authored-by: Muse (Muse Spark) <AI@users.noreply.github.com>`
+  trailer.
+
+**Chat-history status (read this before assuming anything is
+exported):** the complete, unedited chat histories from BOTH
+tools are **not yet exported**. The `prompts/` folder is
+prepared for them (`prompts/chatgpt/` and `prompts/muse/`,
+see `prompts/README.md`), and I will place the complete
+unedited history of every session with each tool there before
+submitting. Nothing in this repository should be read as
+claiming those exports already exist.
 
 **How I used it, phase by phase:**
 
-- *Planning & bootstrap (Phase 1).* I fixed the stack and the
-  process rules myself (NestJS + Prisma + PostgreSQL, strict
-  per-behaviour TDD, integer paise, the decided policies in
-  the Design decisions section), then used Muse to scaffold
-  the monorepo. The Nest v12 CLI generated ESM-only packages
+- *Brief & planning.* I prepared and refined the detailed
+  brief with ChatGPT: the stack (NestJS + Prisma +
+  PostgreSQL), the strict per-behaviour TDD process rules,
+  integer paise, and the decided policies in the Design
+  decisions section. That brief — not ad-hoc prompting — is
+  what Muse then implemented against.
+- *Bootstrap (Phase 1).* Muse scaffolded the monorepo from
+  the brief. The Nest v12 CLI generated ESM-only packages
   with Vitest/Oxlint defaults that conflicted with my Jest +
   ESLint plan; Muse converted the scaffold to pinned Nest
   11.2 + TypeScript 5.7 with Jest/ts-jest and flat ESLint —
@@ -491,6 +512,16 @@ trailer.
 - A stale `tsbuildinfo` once made `nest build` emit an empty
   `dist/`; deleting the incremental cache fixed it, and the
   DoD fresh-clone check now guards against shipping that.
+- My own pre-submission review of the finished project caught
+  a real defect the phase tests had missed: deleting an event
+  whose bookings were all cancelled fell through to a database
+  foreign-key error and returned 500. The fix followed the
+  same discipline — a failing e2e test on real PostgreSQL
+  first (RED: 500 where 409 was expected), then the service
+  guard plus a repository-level mapping of the FK violation
+  to the same 409 (GREEN). It is also why the delete policy
+  above now preserves cancelled booking history instead of
+  allowing deletion.
 
 **Reflection.** AI made the mechanical parts fast —
 boilerplate, repetitive CRUD, test scaffolding — which moved
@@ -515,10 +546,15 @@ defend them in the interview.
   the Definition-of-Done audit (including a fresh-clone run)
   is recorded in
   [`docs/test-reports/dod-verification.md`](docs/test-reports/dod-verification.md).
-- `prompts/` holds the AI chat history for this assessment,
-  exported unedited (see `prompts/README.md`).
-- Known owner-supplied items: the CI badge owner/repo above,
-  the live deployment URLs, and a `docker compose --profile
+- `prompts/` is prepared to hold the complete, unedited AI
+  chat histories for this assessment — ChatGPT and Muse
+  (Muse Spark) — and I will add those exports before
+  submitting; they are not exported yet (see
+  `prompts/README.md`).
+- Known owner-supplied items: the complete unedited chat
+  exports in `prompts/` (ChatGPT + Muse), the CI badge
+  owner/repo above, the live deployment URLs, and a
+  `docker compose --profile
   full up --build` confirmation on a Docker-enabled machine
   (images were authored and their build-stage commands
   verified directly; no Docker was available on the dev
