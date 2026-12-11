@@ -245,6 +245,46 @@ describe('Events API (e2e, real PostgreSQL)', () => {
     expect(response.body.error.code).toBe('EVENT_HAS_CONFIRMED_BOOKINGS');
   });
 
+  it('refuses to delete an event whose bookings are all cancelled (409, history preserved)', async () => {
+    const event = await createEvent();
+    const booked = await request(app.getHttpServer())
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 2 })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/api/bookings/${booked.body.id}/cancel`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(200);
+
+    // The only booking is cancelled, but it is still booking
+    // history: deletion must be a clear 409, never a database
+    // foreign-key 500, and the history must survive.
+    const response = await request(app.getHttpServer())
+      .delete(`/api/events/${event.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+    expect(response.body.error.code).toBe('EVENT_HAS_BOOKING_HISTORY');
+    expect(response.body.error.message).toMatch(/booking history/i);
+    expect(response.body.error).toHaveProperty('details');
+
+    const mine = await request(app.getHttpServer())
+      .get('/api/bookings/me')
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(200);
+    const mineBody = mine.body as { id: string; status: string }[];
+    expect(mineBody).toHaveLength(1);
+    expect(mineBody[0].id).toBe(booked.body.id);
+    expect(mineBody[0].status).toBe('CANCELLED');
+
+    const list = await request(app.getHttpServer())
+      .get('/api/events')
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(200);
+    expect(list.body.total).toBe(1);
+    expect(list.body.data[0].id).toBe(event.id);
+  });
+
   // Phase 4 hardening: invalid query input is rejected (400),
   // never silently clamped or ignored, so client bugs surface.
   it.each([

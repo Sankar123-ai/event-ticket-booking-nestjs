@@ -219,7 +219,7 @@ describe('EventsService', () => {
       expect(store.events.size).toBe(1);
     });
 
-    it('allows deletion when only cancelled bookings exist', async () => {
+    it('rejects deletion when only cancelled bookings exist (409, history preserved)', async () => {
       const created = await service.createEvent(validInput());
       store.bookings.set('b-1', {
         id: 'b-1',
@@ -231,8 +231,17 @@ describe('EventsService', () => {
         status: BookingStatus.CANCELLED,
         cancelledAt: NOW,
       });
-      await service.deleteEvent(created.id);
-      expect(store.events.size).toBe(0);
+      // Cancelled bookings are still booking history: deleting
+      // the event must not erase them (and must not fall through
+      // to a database foreign-key error in production).
+      await expect(service.deleteEvent(created.id)).rejects.toMatchObject({
+        httpStatus: 409,
+      });
+      await expect(service.deleteEvent(created.id)).rejects.toThrow(
+        /booking history/i,
+      );
+      expect(store.events.size).toBe(1);
+      expect(store.bookings.size).toBe(1);
     });
   });
 
