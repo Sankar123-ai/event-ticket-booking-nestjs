@@ -4,6 +4,11 @@ Run: 2026-12-11 (Phase 7). Every result below is from a real
 command executed during this audit; commands are given so the
 audit can be repeated.
 
+> **Superseded numbers:** §1–§2 record the Phase 7 audit
+> (e2e 73/73). After the pre-submission deletion fix the
+> current numbers are e2e 74/74 with refreshed coverage —
+> see §8 (addendum) and the refreshed reports in this folder.
+
 ## 1. Full suites green (working repo)
 
 | Check | Command | Result |
@@ -101,3 +106,36 @@ booking-modal (168 KB), my-bookings (96 KB), admin
 - CI badge owner/repo replacement after GitHub push.
 - `prompts/` chat-history export by the owner (see
   `prompts/README.md`).
+
+## 8. Addendum — pre-submission review fixes (2026-12-11)
+
+Sankar reviewed the project ZIP and requested four fixes;
+all were applied and re-verified with real runs (full outputs
+in the refreshed reports in this folder):
+
+- **Event deletion with cancelled bookings (fixed, TDD).**
+  RED: new unit + real-PostgreSQL e2e tests failed — DELETE
+  returned 500 (foreign-key violation) where 409 was
+  expected. GREEN: deletion now returns 409 whenever any
+  bookings exist (`EVENT_HAS_CONFIRMED_BOOKINGS` /
+  `EVENT_HAS_BOOKING_HISTORY`); a Prisma P2003 mapping in the
+  repository guarantees no FK error can surface as 500.
+  Cancelled booking history is preserved.
+- **README "My AI Usage" corrected.** Now discloses both
+  ChatGPT (brief/requirements preparation) and Muse
+  (Muse Spark) (implementation), and states plainly that
+  the complete unedited histories are not yet exported.
+- **`prompts/` restructured** per tool
+  (`prompts/chatgpt/`, `prompts/muse/`), every placeholder
+  marked NOT YET EXPORTED; no transcript content fabricated.
+- **Final verification (real outputs):** backend unit
+  126/126, backend e2e 74/74 on real PostgreSQL, frontend
+  67/67; backend + frontend lint exit 0; backend + frontend
+  builds exit 0; coverage — services 97.43–100% (unit),
+  e2e run 94.74% statements / 82.23% branches / 93.02%
+  functions / 95.52% lines.
+
+Still outstanding (owner items, unchanged): GitHub push +
+CI badge replacement and first CI run, Docker build
+confirmation, optional live deployment, and the two
+unedited chat-history exports into `prompts/`.

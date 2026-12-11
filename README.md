@@ -339,16 +339,16 @@ objects never include `passwordHash`.
 
 ## Test report
 
-Final Phase 7 refresh, run locally against PostgreSQL 16
+Pre-submission review refresh (2026-12-11), run locally against PostgreSQL 16
 (full outputs in [`docs/test-reports/`](docs/test-reports/)):
 
 | Suite | Command | Result |
 |---|---|---|
 | Backend unit | `cd backend && npm run test:cov` | **126/126 passed** (10 suites) |
-| Backend e2e (incl. concurrency) | `cd backend && npm run test:e2e:cov` | **73/73 passed** (10 suites) |
+| Backend e2e (incl. concurrency) | `cd backend && npm run test:e2e:cov` | **74/74 passed** (10 suites) |
 | Frontend | `cd frontend && npm test` | **67/67 passed** (12 files) |
 | Backend service coverage (unit) | — | 97.43–100% statements; rules 100% |
-| Backend coverage (e2e run) | — | 95.24% statements · 83.76% branches · 93.65% functions · 96.09% lines |
+| Backend coverage (e2e run) | — | 94.74% statements · 82.23% branches · 93.02% functions · 95.52% lines |
 
 Details: [`backend-test-report.md`](docs/test-reports/backend-test-report.md),
 [`backend-coverage.md`](docs/test-reports/backend-coverage.md),
