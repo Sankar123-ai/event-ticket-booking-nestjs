@@ -1,9 +1,6 @@
 # EventHub — Event Ticket Booking System
 
-<!-- TODO(owner): after pushing to GitHub, replace
-     <GITHUB_OWNER>/<GITHUB_REPO> below with the real owner/repo
-     so the CI badge resolves. -->
-![CI](https://github.com/<GITHUB_OWNER>/<GITHUB_REPO>/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/Sankar123-ai/event-ticket-booking-nestjs/actions/workflows/ci.yml/badge.svg)
 
 A full-stack Event Ticket Booking System built test-first for the
 Incubyte TDD Kata. Users register, browse and search upcoming
