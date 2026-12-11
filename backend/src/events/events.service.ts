@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Clock } from '../common/clock';
 import {
   EventCodeAlreadyExistsError,
+  EventHasBookingHistoryError,
   EventHasConfirmedBookingsError,
   EventNotFoundError,
   SeatsUpdateNotAllowedError,
@@ -143,7 +144,8 @@ export class EventsService {
   /**
    * Batch lookup keyed by id, for enriching booking summaries
    * without an N+1. Unknown ids are simply absent from the map
-   * (a booking can outlive its event once cancelled).
+   * (defensive: deletion is blocked while bookings exist, but
+   * summaries must never crash on a missing event).
    */
   async getEventsByIds(ids: string[]): Promise<Map<string, Event>> {
     if (ids.length === 0) return new Map();
@@ -184,14 +186,21 @@ export class EventsService {
   }
 
   /**
-   * Deletes an event, unless it still has confirmed bookings.
-   * Blocking (409) beats cascading: silently erasing paid
-   * bookings would destroy records users rely on.
+   * Deletes an event only when it has no bookings at all.
+   * Confirmed bookings block with EVENT_HAS_CONFIRMED_BOOKINGS;
+   * cancelled-only history blocks with EVENT_HAS_BOOKING_HISTORY.
+   * Blocking (409) beats cascading: booking history — paid or
+   * cancelled — is a record users rely on and is never erased,
+   * and deletion must never fall through to a database
+   * foreign-key error.
    */
   async deleteEvent(id: string): Promise<void> {
     await this.getEvent(id);
     if (await this.events.hasConfirmedBookings(id)) {
       throw new EventHasConfirmedBookingsError();
+    }
+    if ((await this.events.countBookingsForEvent(id)) > 0) {
+      throw new EventHasBookingHistoryError();
     }
     await this.events.delete(id);
   }

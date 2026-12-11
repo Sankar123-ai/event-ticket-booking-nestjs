@@ -109,6 +109,17 @@ export class EventHasConfirmedBookingsError extends DomainError {
   }
 }
 
+export class EventHasBookingHistoryError extends DomainError {
+  readonly code = 'EVENT_HAS_BOOKING_HISTORY';
+  readonly httpStatus = 409;
+
+  constructor() {
+    super(
+      'Cannot delete an event that has booking history: cancelled bookings must be preserved',
+    );
+  }
+}
+
 export class SeatsUpdateNotAllowedError extends DomainError {
   readonly code = 'SEATS_UPDATE_NOT_ALLOWED';
   readonly httpStatus = 400;

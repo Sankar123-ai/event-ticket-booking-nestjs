@@ -45,4 +45,10 @@ export interface EventsRepository {
    */
   incrementSeats(id: string, tickets: number, updatedAt: Date): Promise<Event>;
   hasConfirmedBookings(eventId: string): Promise<boolean>;
+  /**
+   * Total bookings ever made for the event, confirmed and
+   * cancelled alike. Deletion is blocked while this is non-zero
+   * so booking history is never erased.
+   */
+  countBookingsForEvent(eventId: string): Promise<number>;
 }

@@ -86,6 +86,14 @@ export class InMemoryEventsRepository implements EventsRepository {
     }
     return false;
   }
+
+  async countBookingsForEvent(eventId: string): Promise<number> {
+    let count = 0;
+    for (const booking of this.store.bookings.values()) {
+      if (booking.eventId === eventId) count += 1;
+    }
+    return count;
+  }
 }
 
 function matchesFilters(event: Event, filters: EventSearchFilters): boolean {

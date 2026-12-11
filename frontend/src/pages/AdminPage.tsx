@@ -266,7 +266,7 @@ export default function AdminPage() {
       {deleteTarget && (
         <ConfirmDialog
           title={`Delete ${deleteTarget.name}?`}
-          message="The event will be removed permanently. Events with confirmed bookings cannot be deleted."
+          message="The event will be removed permanently. Events with any bookings — confirmed or cancelled — cannot be deleted, so booking history is preserved."
           confirmLabel="Yes, delete"
           cancelLabel="Keep event"
           busy={deleting}

@@ -176,7 +176,8 @@ export class EventsController {
   }
 
   @ApiOperation({
-    summary: 'Delete an event (admin only); 409 if confirmed bookings exist',
+    summary:
+      'Delete an event (admin only); 409 if any bookings exist (history is preserved)',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiResponse({ status: 204, description: 'Deleted' })

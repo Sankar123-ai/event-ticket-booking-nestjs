@@ -4,7 +4,10 @@ import {
   EventCategory as PrismaEventCategory,
   Prisma,
 } from '@prisma/client';
-import { EventCodeAlreadyExistsError } from '../common/domain-exceptions';
+import {
+  EventCodeAlreadyExistsError,
+  EventHasBookingHistoryError,
+} from '../common/domain-exceptions';
 import { Event, EventCategory, Page } from '../common/domain-types';
 import { PrismaService } from '../common/prisma.service';
 import { isUuid } from '../common/uuid';
@@ -67,6 +70,13 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+function isForeignKeyViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2003'
+  );
+}
+
 /** Prisma-backed EventsRepository (≈ a Spring Data JPA repository). */
 @Injectable()
 export class PrismaEventsRepository implements EventsRepository {
@@ -124,7 +134,18 @@ export class PrismaEventsRepository implements EventsRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.prisma.event.delete({ where: { id } });
+    try {
+      await this.prisma.event.delete({ where: { id } });
+    } catch (error) {
+      // Belt and braces: the service pre-checks booking history,
+      // but if a booking lands between check and delete, the FK
+      // constraint fires — map it to the same 409 so a database
+      // error can never surface as a 500.
+      if (isForeignKeyViolation(error)) {
+        throw new EventHasBookingHistoryError();
+      }
+      throw error;
+    }
   }
 
   async listUpcoming(
@@ -200,5 +221,9 @@ export class PrismaEventsRepository implements EventsRepository {
       where: { eventId, status: 'CONFIRMED' },
     });
     return count > 0;
+  }
+
+  async countBookingsForEvent(eventId: string): Promise<number> {
+    return this.prisma.booking.count({ where: { eventId } });
   }
 }

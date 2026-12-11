@@ -137,10 +137,16 @@ Rules that can be pure functions (`validateTicketCount`,
 - **Price snapshot.** A booking stores
   `totalPricePaise = ticketPricePaise × tickets` at booking
   time. Later admin price changes never rewrite history.
-- **Delete policy.** Deleting an event with any CONFIRMED
-  bookings returns 409. Events with none (or only cancelled
-  bookings) may be deleted. Paid bookings are records users
-  rely on; silently cascading them away would be worse.
+- **Delete policy.** Deleting an event returns 409 whenever
+  ANY bookings exist for it: confirmed bookings give
+  `EVENT_HAS_CONFIRMED_BOOKINGS`, and cancelled-only history
+  gives `EVENT_HAS_BOOKING_HISTORY`. Only events with zero
+  bookings can be deleted. Booking history — paid or
+  cancelled — is a record users rely on, so it is preserved
+  rather than cascaded away; the service checks booking counts
+  up front, and the repository also maps a database
+  foreign-key violation to the same 409, so deletion can never
+  surface as a 500.
 - **Seat-update policy.** `PUT /api/events/:id` rejects a
   `seatsAvailable` field with 400. Seats change only via
   add-seats, bookings and cancellations — one auditable path.
@@ -321,7 +327,7 @@ Interactive version: [`/api/docs`](http://localhost:4000/api/docs).
 | `GET /events?page&limit` | user | `page`≥1 (1), `limit` 1–50 (12) | 200 `{data, total, page, limit}` upcoming only, `startsAt` asc | 400 bad pagination · 401 |
 | `GET /events/search` | user | optional `q, venue, category, dateFrom, dateTo, minPrice, maxPrice, page, limit` (prices in paise) | 200 same shape as list | 400 invalid params · 401 |
 | `PUT /events/:id` | admin | event fields; `seatsAvailable` forbidden | 200 event | 400 (incl. seats field) · 401 · 403 · 404 · 409 duplicate code |
-| `DELETE /events/:id` | admin | — | 200 | 401 · 403 · 404 · 409 has confirmed bookings |
+| `DELETE /events/:id` | admin | — | 204 | 401 · 403 · 404 · 409 has bookings (confirmed or cancelled history) |
 | `POST /events/:id/book` | user | `{tickets}` integer ≥1 | 201 booking (price snapshotted) | 400 invalid tickets · 401 · 404 · 409 oversell / already started |
 | `POST /events/:id/add-seats` | admin | `{seats}` positive integer | 200 event | 400 · 401 · 403 · 404 |
 | `GET /bookings/me` | user | — | 200 bookings with event summary, newest first | 401 |
