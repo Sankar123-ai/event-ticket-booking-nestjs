@@ -1,67 +1,217 @@
 # EventHub — Event Ticket Booking System
 
-<!-- TODO(Phase 7): replace the CI badge placeholder below with the
-     real badge URL once the GitHub repository exists. -->
-![CI](https://github.com/OWNER/event-ticket-booking/actions/workflows/ci.yml/badge.svg)
+<!-- TODO(owner): after pushing to GitHub, replace
+     <GITHUB_OWNER>/<GITHUB_REPO> below with the real owner/repo
+     so the CI badge resolves. -->
+![CI](https://github.com/<GITHUB_OWNER>/<GITHUB_REPO>/actions/workflows/ci.yml/badge.svg)
 
 A full-stack Event Ticket Booking System built test-first for the
-Incubyte TDD Kata: users browse upcoming events, book tickets, and
-manage their bookings; admins manage the event catalogue.
+Incubyte TDD Kata. Users register, browse and search upcoming
+events, book tickets, and manage their bookings; admins manage
+the event catalogue. The interesting part is not CRUD — it is
+the booking rules: seats can never be oversold (even under
+parallel load), prices are snapshotted at booking time, and
+cancellation restores seats exactly once, only for the owner,
+only before the event starts. Every rule is pinned by tests
+written before the code that satisfies them.
 
 ## Overview
 
-TODO(Phase 7): project explanation, user flows, and what makes
-the booking rules interesting (oversell protection, price
-snapshots, cancellation semantics).
+EventHub is a monorepo with a NestJS REST API (`/backend`) and a
+React single-page app (`/frontend`), backed by PostgreSQL.
+Authentication is JWT-based; the SPA stores the token in
+`sessionStorage` and auto-logs-out on any 401. Admins get an
+extra panel for creating, editing and deleting events and for
+adding seats. Money is integer paise end-to-end in the backend
+and database; the frontend converts to rupee display only at
+the UI edge.
 
 ## Features
 
-TODO(Phase 7): feature list mapped to the kata requirements.
+Mapped to the kata requirements:
+
+- **Auth** — register and login with bcrypt-hashed passwords
+  and JWTs; duplicate email rejected with 409; registration
+  always creates a `USER` (admins come from the seed/env, never
+  self-promotion); auth routes are rate-limited.
+- **Events (JWT-protected)** — admin-only create/update/delete;
+  unique `eventCode` enforced on create and update (409 on
+  conflict, keeping an event's own code on update is fine);
+  list returns upcoming events only, sorted by start time,
+  paginated.
+- **Search** — `GET /api/events/search` combines name/code text
+  (`q`), venue, category, date range and price range
+  (case-insensitive, all parameters optional and validated).
+- **Booking** — `POST /api/events/:id/book` validates the
+  ticket count (integer ≥ 1, never above seats available),
+  rejects past events, decrements seats atomically inside a
+  transaction, and stores the booking with the total price
+  snapshotted at booking time.
+- **Cancellation** — owner-only (403 otherwise), only before
+  the event starts, never twice; restores seats atomically and
+  stamps `cancelledAt`.
+- **Add seats** — admin-only `POST /api/events/:id/add-seats`
+  with a positive-integer check. `PUT` refuses to change
+  `seatsAvailable` (400) so seats only move through bookings,
+  cancellations and add-seats.
+- **Frontend** — register/login forms with inline validation,
+  dashboard grid with debounced search/filters, booking modal
+  with quantity selector and live total, Book button disabled
+  with a visible reason when sold out or started, My Bookings
+  with cancellable-only Cancel actions and confirmation,
+  admin panel, loading skeletons, toasts, protected routes,
+  mobile-first responsive layout.
+- **Platform** — Swagger/OpenAPI at `/api/docs`, uniform error
+  envelope, helmet + CORS, env validation at startup, seed
+  script with 15 realistic events, Dockerfiles + compose
+  full-stack profile, GitHub Actions CI with a Postgres
+  service container and coverage gates.
 
 ## Tech stack
 
-- Backend: Node.js, TypeScript, NestJS, Prisma ORM, PostgreSQL,
-  zod validation, bcrypt, JWT (Passport), Swagger/OpenAPI
-- Frontend: React, TypeScript, Vite, Tailwind CSS, React Router
-- Testing: Jest + Supertest (backend), Vitest + React Testing
-  Library (frontend), GitHub Actions CI
-
-TODO(Phase 7): expand with versions and why each was chosen.
+| Layer | Choice | Why |
+|---|---|---|
+| Backend framework | NestJS 11 + TypeScript 5.7 | Kata-allowed Node stack; module/DI/guard structure maps closely to Spring, which keeps the design explainable |
+| Database | PostgreSQL 16 | Real relational DB with transactions — the oversell guard needs atomic conditional updates |
+| ORM | Prisma 6 | Type-safe queries + migrations; raw SQL still available for the atomic seat update |
+| Validation | zod via a custom Nest pipe | Schemas double as DTO types; one validation style everywhere |
+| Auth | @nestjs/jwt + Passport JWT, bcrypt | Standard Nest auth; guards for authentication and roles |
+| API docs | @nestjs/swagger | OpenAPI generated from decorators, UI at `/api/docs` |
+| Hardening | helmet, @nestjs/throttler | Security headers; per-IP rate limiting on auth routes |
+| Frontend | React 19 + Vite + TypeScript | Kata-required React SPA; fast dev/build |
+| Styling | Tailwind CSS v4 | Utility styling with a consistent custom palette |
+| Routing | React Router 7 | Protected + role-based routes |
+| Backend tests | Jest + Supertest | Unit (fake repositories) + e2e against real test PostgreSQL |
+| Frontend tests | Vitest + React Testing Library | Behaviour-level component tests, API mocked at one client module |
+| CI | GitHub Actions | Lint, unit + e2e (Postgres service), frontend tests, builds, coverage gate |
 
 ## Architecture
 
-TODO(Phase 7): Mermaid architecture diagram (SPA → NestJS modules
-→ Prisma → PostgreSQL) and the Controller → Service → Repository
-layering explanation.
-
 ```mermaid
 flowchart LR
-    SPA[React SPA] --> API[NestJS API]
-    API --> DB[(PostgreSQL)]
+    subgraph SPA["React SPA (Vite)"]
+        UI["Pages: Dashboard - My Bookings - Admin"]
+        AC["api-client (single fetch module)"]
+        UI --> AC
+    end
+    subgraph API["NestJS API - /api"]
+        MW["helmet - CORS - throttler"]
+        G["JwtAuthGuard + RolesGuard"]
+        P["ZodValidationPipe"]
+        C["Controllers (thin, HTTP only)"]
+        S["Services (business rules)"]
+        R["Repository interfaces (DI tokens)"]
+        PR["Prisma repositories"]
+        F["Global exception filter"]
+        MW --> G --> P --> C --> S --> R --> PR
+        F -.-> C
+    end
+    DB[("PostgreSQL 16")]
+    AC -- "HTTPS + Bearer JWT" --> MW
+    PR --> DB
 ```
+
+Layering (≈ Spring's Controller → Service → Repository):
+controllers translate HTTP to service calls and nothing more;
+services own the business rules and depend on repository
+*interfaces* injected via DI tokens (dependency inversion), so
+unit tests substitute in-memory fakes; Prisma repositories are
+the only code that touches SQL. A `Clock` provider is injected
+wherever "now" matters, making past-event tests deterministic.
+Rules that can be pure functions (`validateTicketCount`,
+`isBookable`, `canCancel`) are pure functions.
 
 ## Design decisions
 
-TODO(Phase 7): document the decided policies — integer paise for
-money, delete-with-confirmed-bookings returns 409, seats change
-only via add-seats/bookings, transactional oversell guard,
-sessionStorage JWT trade-off vs httpOnly cookies, UTC dates.
+- **Money is integer paise.** `ticketPricePaise` and
+  `totalPricePaise` are integers in the API and DB — floats
+  never touch money. The SPA formats rupees only for display
+  and converts filter inputs back to paise.
+- **Oversell guard.** Booking runs in a DB transaction whose
+  seat decrement is a conditional atomic update
+  (`UPDATE … SET seats = seats - n WHERE id = ? AND seats >= n`);
+  zero affected rows means the seats are gone → 409, nothing
+  changes. A read-check-write sequence would race; this cannot.
+  A concurrency e2e test fires many parallel bookings at real
+  PostgreSQL and asserts seats never go negative.
+- **Price snapshot.** A booking stores
+  `totalPricePaise = ticketPricePaise × tickets` at booking
+  time. Later admin price changes never rewrite history.
+- **Delete policy.** Deleting an event with any CONFIRMED
+  bookings returns 409. Events with none (or only cancelled
+  bookings) may be deleted. Paid bookings are records users
+  rely on; silently cascading them away would be worse.
+- **Seat-update policy.** `PUT /api/events/:id` rejects a
+  `seatsAvailable` field with 400. Seats change only via
+  add-seats, bookings and cancellations — one auditable path.
+- **Status codes.** 400 = invalid input; 401 = missing/invalid
+  token; 403 = authenticated but not allowed; 404 = not found;
+  409 = well-formed request conflicting with current state
+  (duplicate code/email, oversell, past event, double cancel,
+  delete-with-bookings); 422 where domain validation applies.
+  Every error uses `{ "error": { "code", "message", "details" } }`.
+- **Admin provisioning.** Registration always creates `USER`.
+  The admin is created by `npm run seed` from `ADMIN_EMAIL` /
+  `ADMIN_PASSWORD` env vars. A `role` field on register would
+  let anyone self-promote — a hole an interviewer should find
+  closed.
+- **JWT storage trade-off.** The SPA keeps the JWT in
+  `sessionStorage`: simple, tab-scoped, cleared on tab close,
+  but readable by any XSS payload. The stronger alternative is
+  an httpOnly cookie, which then needs CSRF protection and
+  complicates cross-origin deployment. For this kata's scope
+  the sessionStorage choice is documented and deliberate; a
+  production system handling payments should prefer httpOnly
+  cookies + CSRF tokens. Auto-logout on 401 bounds the damage
+  of an expired or revoked token either way.
+- **Dates.** Stored and compared in UTC (ISO 8601 in the API);
+  the SPA renders in the viewer's locale. "Past event" means
+  `startsAt <= now` at booking/cancel time, via the injected
+  Clock.
+- **Pagination.** `page` (default 1) and `limit` (default 12,
+  max 50). Out-of-range values are rejected with 400 rather
+  than silently clamped — callers should learn their bug.
+- **Search scope.** Search returns upcoming events only, like
+  the list — the catalogue is for booking, and a past
+  `dateFrom` clamps to now. All filters combine (AND);
+  text matching is case-insensitive.
+- **Why PostgreSQL, not SQLite.** The kata allows either, but
+  the concurrency requirement (parallel bookings, atomic
+  conditional update, real transactions under load) is exactly
+  what PostgreSQL is for, and the e2e/concurrency suites run
+  against it. SQLite serialises writers, which would hide the
+  very race the design defends against.
+- **Rate limiting.** Auth routes allow 10 attempts per IP per
+  minute by default (`AUTH_THROTTLE_LIMIT` /
+  `AUTH_THROTTLE_TTL_MS`), returning 429 in the same error
+  envelope.
 
 ## Setup
 
-Option A — everything in Docker:
+### Prerequisites
+
+- Node.js 22+ and npm
+- Docker (for the compose paths) **or** a local PostgreSQL 16
+- Git
+
+### Option A — everything in Docker
 
 ```bash
+git clone <your-repo-url> event-ticket-booking && cd event-ticket-booking
 docker compose --profile full up --build
 # SPA http://localhost:8080 · API http://localhost:4000/api/health
 docker compose exec backend sh -c \
-  "ADMIN_EMAIL=admin@eventhub.local ADMIN_PASSWORD='Admin@12345' node dist-seed/seed.js"
+  "ADMIN_EMAIL=admin@eventhub.local ADMIN_PASSWORD=Admin@12345 \
+   DEMO_USER_EMAIL=user@eventhub.local DEMO_USER_PASSWORD=User@12345 \
+   npm run seed"
 ```
 
-Option B — databases in Docker, apps on the host:
+The backend container applies migrations on start.
+
+### Option B — databases in Docker, apps on the host
 
 ```bash
-docker compose up -d   # db + db-test only
+docker compose up -d   # db (:5432) + db-test (:5433) only
 
 cd backend
 cp .env.example .env
@@ -70,68 +220,300 @@ npm run seed           # admin + demo user + 15 events (idempotent)
 npm run start:dev      # API on :4000
 
 cd ../frontend
+cp .env.example .env.local
 npm ci && npm run dev  # SPA on :5173
 ```
 
-Environment variables are documented in `backend/.env.example`
-and `frontend/.env.example`. The seed reads `ADMIN_EMAIL` /
-`ADMIN_PASSWORD` (required) plus optional `ADMIN_NAME` and
-`DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD`; re-running it is safe
-and never resets seats on events that already have bookings.
+### Option C — local PostgreSQL, no Docker
 
-> Docker note: the images were authored and their build-stage
-> commands verified directly, but `docker build` itself was not
-> run during development (no Docker on the dev machine).
-> TODO(Phase 7): confirm a clean `docker compose --profile full
-> up --build` on a Docker-enabled machine.
+Create two databases and a user, then point the env vars at
+them (this is how the test suites were run during development):
+
+```sql
+CREATE USER eventhub WITH PASSWORD 'eventhub_local_dev' CREATEDB;
+CREATE DATABASE event_booking OWNER eventhub;
+CREATE DATABASE event_booking_test OWNER eventhub;
+```
+
+Then follow Option B from `cp .env.example .env`, adjusting
+`DATABASE_URL` / `TEST_DATABASE_URL` ports if needed.
+
+### Environment variables
+
+Backend (`backend/.env`, template `backend/.env.example`):
+
+| Variable | Required | Example (local-dev only) | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` | yes | `postgresql://eventhub:eventhub_local_dev@localhost:5432/event_booking` | App database |
+| `TEST_DATABASE_URL` | for e2e | `postgresql://eventhub:eventhub_local_dev@localhost:5433/event_booking_test` | E2E test database |
+| `JWT_SECRET` | yes | `change-me-long-random-string` | JWT signing secret (≥16 chars; use `openssl rand -hex 32` outside local dev) |
+| `JWT_EXPIRES_IN` | no (default `1d`) | `1d` | Token lifetime |
+| `PORT` | no (default 4000) | `4000` | API port |
+| `CORS_ORIGIN` | no (default `http://localhost:5173`) | `http://localhost:5173` | Allowed browser origin |
+| `AUTH_THROTTLE_LIMIT` | no (default 10) | `10` | Auth attempts per IP per window |
+| `AUTH_THROTTLE_TTL_MS` | no (default 60000) | `60000` | Throttle window (ms) |
+| `ADMIN_EMAIL` | for seed | `admin@eventhub.local` | Seeded admin login |
+| `ADMIN_PASSWORD` | for seed | `Admin@12345` | Seeded admin password (≥8 chars) |
+| `ADMIN_NAME` | no | `EventHub Admin` | Seeded admin display name |
+| `DEMO_USER_EMAIL` | no | `user@eventhub.local` | Seeded demo user |
+| `DEMO_USER_PASSWORD` | no | `User@12345` | Seeded demo password |
+
+Frontend (`frontend/.env.local`, template
+`frontend/.env.example`):
+
+| Variable | Required | Example | Purpose |
+|---|---|---|---|
+| `VITE_API_URL` | yes | `http://localhost:4000/api` | API base URL (baked in at build time) |
+
+> The credentials above are **local-development seed defaults
+> only**. The seed refuses to run without `ADMIN_EMAIL` /
+> `ADMIN_PASSWORD` set explicitly, is idempotent (users upsert
+> by email, events by `eventCode`), and never resets seats on
+> events that already have bookings. Never use these values in
+> production.
+
+### Demo accounts (after seeding)
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@eventhub.local` | `Admin@12345` |
+| User | `user@eventhub.local` | `User@12345` |
+
+The seed creates 15 events across all four categories,
+including one past event, one sold-out event and one with only
+2 seats left, so every UI state is reachable. Event dates are
+relative to the seed run, so the catalogue never goes stale.
+
+### API docs
+
+Swagger UI: `http://localhost:4000/api/docs` · OpenAPI JSON:
+`http://localhost:4000/api/docs-json` (use "Authorize" with a
+login token to try protected routes).
 
 ## Tests & coverage
 
 ```bash
-cd backend && npm test          # unit tests (Jest)
-cd backend && npm run test:e2e  # e2e tests (Supertest, test DB)
-cd backend && npm run test:cov  # coverage report
-cd frontend && npm test         # Vitest + React Testing Library
+cd backend && npm test            # unit tests (Jest, fake repositories)
+cd backend && npm run test:cov    # unit tests + coverage (thresholds enforced)
+cd backend && npm run test:e2e    # e2e (Supertest, real test PostgreSQL)
+cd backend && npm run test:e2e:cov
+cd frontend && npm test           # Vitest + React Testing Library
+cd frontend && npm run build      # typecheck + production build
+cd backend && npm run lint && cd ../frontend && npm run lint
 ```
 
-Real Phase 4 outputs: unit 126/126, e2e 69/69 (PostgreSQL);
-unit coverage services 97.43–100%, rules 100%; e2e coverage
-95.24% statements. Full tables in
-`docs/test-reports/backend-coverage.md` and
-`docs/test-reports/backend-test-report.md`. TODO(Phase 7):
-refresh these numbers for the final submission.
+E2E suites run in band (`--runInBand`) because they share one
+test database and truncate between suites.
 
 ## API reference
 
-Interactive docs: Swagger UI at `/api/docs`, OpenAPI JSON at
-`/api/docs-json` (bearer auth supported in the UI).
-TODO(Phase 7): static endpoint table.
+Base URL `/api`. All event/booking routes require
+`Authorization: Bearer <token>`. Errors always use
+`{ "error": { "code": "...", "message": "...", "details": [...] } }`.
+Interactive version: [`/api/docs`](http://localhost:4000/api/docs).
+
+| Method & path | Auth | Request | Success | Errors |
+|---|---|---|---|---|
+| `POST /auth/register` | public (throttled) | `{name, email, password}` (password ≥8) | 201 `{token, user}` | 400 validation · 409 duplicate email · 429 |
+| `POST /auth/login` | public (throttled) | `{email, password}` | 200 `{token, user}` | 400 · 401 bad credentials · 429 |
+| `GET /health` | public | — | 200 `{status:"ok"}` | — |
+| `POST /events` | admin | `{eventCode, name, venue, category, startsAt, ticketPricePaise, seatsAvailable}` | 201 event | 400 · 401 · 403 · 409 duplicate code |
+| `GET /events?page&limit` | user | `page`≥1 (1), `limit` 1–50 (12) | 200 `{data, total, page, limit}` upcoming only, `startsAt` asc | 400 bad pagination · 401 |
+| `GET /events/search` | user | optional `q, venue, category, dateFrom, dateTo, minPrice, maxPrice, page, limit` (prices in paise) | 200 same shape as list | 400 invalid params · 401 |
+| `PUT /events/:id` | admin | event fields; `seatsAvailable` forbidden | 200 event | 400 (incl. seats field) · 401 · 403 · 404 · 409 duplicate code |
+| `DELETE /events/:id` | admin | — | 200 | 401 · 403 · 404 · 409 has confirmed bookings |
+| `POST /events/:id/book` | user | `{tickets}` integer ≥1 | 201 booking (price snapshotted) | 400 invalid tickets · 401 · 404 · 409 oversell / already started |
+| `POST /events/:id/add-seats` | admin | `{seats}` positive integer | 200 event | 400 · 401 · 403 · 404 |
+| `GET /bookings/me` | user | — | 200 bookings with event summary, newest first | 401 |
+| `POST /bookings/:id/cancel` | owner | — | 200 booking `CANCELLED` + `cancelledAt`, seats restored | 401 · 403 not owner · 404 · 409 already cancelled / event started |
+
+`category` is one of `concert`, `conference`, `sports`,
+`theatre`. `startsAt` is an ISO 8601 UTC datetime. User
+objects never include `passwordHash`.
 
 ## Test report
 
-TODO(Phase 7): real test-suite output (counts, coverage), pasted
-from actual runs — see `docs/test-reports/`.
+Final Phase 7 refresh, run locally against PostgreSQL 16
+(full outputs in [`docs/test-reports/`](docs/test-reports/)):
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend unit | `cd backend && npm run test:cov` | **126/126 passed** (10 suites) |
+| Backend e2e (incl. concurrency) | `cd backend && npm run test:e2e:cov` | **73/73 passed** (10 suites) |
+| Frontend | `cd frontend && npm test` | **67/67 passed** (12 files) |
+| Backend service coverage (unit) | — | 97.43–100% statements; rules 100% |
+| Backend coverage (e2e run) | — | 95.24% statements · 83.76% branches · 93.65% functions · 96.09% lines |
+
+Details: [`backend-test-report.md`](docs/test-reports/backend-test-report.md),
+[`backend-coverage.md`](docs/test-reports/backend-coverage.md),
+[`frontend-test-report.md`](docs/test-reports/frontend-test-report.md),
+and the Definition-of-Done audit in
+[`dod-verification.md`](docs/test-reports/dod-verification.md).
 
 ## Screenshots
 
-TODO(Phase 7): real screenshots in `docs/screenshots/` — login,
-dashboard, search, booking modal, my bookings, admin panel,
-mobile view.
+Captured from the real seeded app (script:
+[`scripts/capture-screenshots.mjs`](scripts/capture-screenshots.mjs)).
+
+**Login**
+![Login](docs/screenshots/login.png)
+
+**Dashboard (demo user)**
+![Dashboard](docs/screenshots/dashboard.png)
+
+**Search — category filter applied**
+![Search](docs/screenshots/search.png)
+
+**Booking modal — quantity 2 with live total**
+![Booking modal](docs/screenshots/booking-modal.png)
+
+**My Bookings — confirmed booking**
+![My Bookings](docs/screenshots/my-bookings.png)
+
+**Admin panel**
+![Admin](docs/screenshots/admin.png)
+
+**Mobile dashboard (390×844)**
+![Mobile](docs/screenshots/mobile.png)
+
+### Recapture checklist
+
+To retake these yourself: seed first (demo accounts above),
+start backend on :4000 and frontend on :5173, then either run
+`node scripts/capture-screenshots.mjs` (needs Playwright
+Chromium or `CHROMIUM_PATH`) or capture manually at
+1440×900 (mobile: 390×844):
+
+1. `login.png` — `/login`, logged out.
+2. `dashboard.png` — log in as the demo user; dashboard with
+   event cards visible.
+3. `search.png` — set Category = concert; filtered grid
+   (sold-out state visible).
+4. `booking-modal.png` — Book on an available event, quantity
+   set to 2, live total shown.
+5. `my-bookings.png` — confirm that booking, open My Bookings
+   showing it as Confirmed.
+6. `admin.png` — log out, log in as admin, open the admin
+   panel (create form + event list).
+7. `mobile.png` — 390×844 viewport, demo-user dashboard
+   scrolled to the event cards.
 
 ## Live demo
 
-Not deployed yet — deployment needs the repo owner's Render and
-Vercel accounts. Config is committed (`render.yaml`,
-`frontend/vercel.json`, `frontend/netlify.toml`) with
-step-by-step instructions in
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). TODO(owner): deploy
-and replace this section with the real URLs.
+**Deploy pending** — no live URL yet; deployment needs the
+repo owner's Render and Vercel accounts. Config is committed
+(`render.yaml`, `frontend/vercel.json`, `frontend/netlify.toml`)
+with step-by-step instructions in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): push to GitHub →
+Render Blueprint (API + managed Postgres, set `JWT_SECRET`,
+`CORS_ORIGIN`, `ADMIN_*`, `DEMO_USER_*`) → Vercel import with
+`VITE_API_URL=<backend-url>/api` → update `CORS_ORIGIN` to the
+frontend URL → verify `/api/health` → seed production.
 
 ## My AI Usage
 
-TODO(Phase 7): detailed section covering (1) which AI tools were
-used, (2) how, with concrete examples, and (3) an honest
-reflection on workflow impact, including where AI was wrong and
-was corrected. The full, unedited chat history lives in
-`prompts/`; every AI-assisted commit carries a `Co-authored-by`
+**Tool used:** Muse (Muse Spark) via Muse — the only
+AI tool used on this kata. The complete, unedited session
+history is exported in `prompts/`, and every commit made with
+AI assistance carries a
+`Co-authored-by: Muse (Muse Spark) <AI@users.noreply.github.com>`
 trailer.
+
+**How I used it, phase by phase:**
+
+- *Planning & bootstrap (Phase 1).* I fixed the stack and the
+  process rules myself (NestJS + Prisma + PostgreSQL, strict
+  per-behaviour TDD, integer paise, the decided policies in
+  the Design decisions section), then used Muse to scaffold
+  the monorepo. The Nest v12 CLI generated ESM-only packages
+  with Vitest/Oxlint defaults that conflicted with my Jest +
+  ESLint plan; Muse converted the scaffold to pinned Nest
+  11.2 + TypeScript 5.7 with Jest/ts-jest and flat ESLint —
+  a conversion I reviewed file by file because it changed
+  every default the CLI had chosen.
+- *Domain TDD (Phase 2).* Muse drafted failing tests from
+  the business rules, then the minimum implementation to pass
+  them, slice by slice: ticket-count validation, bookability,
+  cancellation, event-code uniqueness, price snapshots. I
+  reviewed assertions against the kata text and pushed for
+  boundary cases the first drafts missed — booking exactly
+  the remaining seats, updating an event while keeping its
+  own code, inverted search ranges, price snapshot after an
+  admin price change.
+- *Persistence & HTTP (Phases 3–4).* Muse generated Prisma
+  repositories, Passport/JWT wiring, guards, the zod
+  validation pipe and the global exception filter against the
+  e2e tests. The design decisions were specified up front and
+  are documented above; the concurrency test against real
+  PostgreSQL was written to prove the oversell guard, not to
+  decorate it.
+- *Frontend (Phase 5).* Muse generated components and RTL
+  tests from the page/UX spec, with the API mocked at one
+  client module. Tests came first for the disabled-button
+  rules, modal quantity limits and the cancel flow.
+- *Delivery & docs (Phases 6–7).* Muse drafted the seed,
+  Dockerfiles, CI workflow and this README structure from the
+  actual repository state; every number in the test report
+  section is pasted from real runs.
+
+**Where the AI was wrong, and how it was caught:**
+
+- A draft of the add-seats path double-wrote the seat update;
+  it was caught before commit by re-reading the diff against
+  the single-write-path policy.
+- One GREEN commit message claimed "lint-clean" while a shell
+  pipe had masked 16 lint errors. The fix landed as a separate
+  `refactor:` commit rather than an amend — the history shows
+  the mistake and the correction, which is the honest record.
+- The lost-race branch of the booking transaction (zero rows
+  updated) was found by coverage analysis, not by the
+  original design — coverage earned its keep there.
+- `@nestjs/jwt` v12 and `@nestjs/swagger` v12 pulled ESM peer
+  conflicts into a CommonJS Jest setup; both were pinned to
+  v11 after the failures made the cause clear.
+- E2E suites initially truncated each other's tables when run
+  in parallel against one test database; the fix was
+  `--runInBand`, found by watching suites fail only in
+  combination.
+- An early assumption about malformed JSON (that Nest would
+  reject it before the filter) was wrong — it arrives as a
+  400 with a parser message, now normalised into the standard
+  error envelope and covered by a test.
+- A money-formatting test caught `Number('') === 0` turning an
+  empty price input into a ₹0 filter — exactly the kind of
+  silent wrongness boundary tests exist for.
+- A stale `tsbuildinfo` once made `nest build` emit an empty
+  `dist/`; deleting the incremental cache fixed it, and the
+  DoD fresh-clone check now guards against shipping that.
+
+**Reflection.** AI made the mechanical parts fast —
+boilerplate, repetitive CRUD, test scaffolding — which moved
+my effort to the parts that matter: the business rules, the
+concurrency-safe seat reservation, and honest
+red-green-refactor discipline. The pattern I trust after this
+kata is that TDD is the accountability mechanism for AI
+output: tests written from the spec caught defects that
+reading the generated code did not (the masked lint errors,
+the empty-string money bug, the lost-race branch). Where I
+had to stay sharp was judgement — status-code semantics,
+the delete policy, the admin-provisioning model, and knowing
+which generated defaults to reject. I have reviewed the
+decisions in this repository and am prepared to explain and
+defend them in the interview.
+
+## Submission notes
+
+- Fresh repository created for this kata; first commit
+  2026-12-10. Nothing was reused from earlier assessments.
+- Verify everything with the commands in Tests & coverage;
+  the Definition-of-Done audit (including a fresh-clone run)
+  is recorded in
+  [`docs/test-reports/dod-verification.md`](docs/test-reports/dod-verification.md).
+- `prompts/` holds the AI chat history for this assessment,
+  exported unedited (see `prompts/README.md`).
+- Known owner-supplied items: the CI badge owner/repo above,
+  the live deployment URLs, and a `docker compose --profile
+  full up --build` confirmation on a Docker-enabled machine
+  (images were authored and their build-stage commands
+  verified directly; no Docker was available on the dev
+  machine).
