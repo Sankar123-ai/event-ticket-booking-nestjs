@@ -422,39 +422,33 @@ seed production.
 
 ## My AI Usage
 
-**Tools used:** two AI tools were used on this kata, in
-different roles:
+**Tool used:** one AI tool was used on this kata:
 
-- **ChatGPT** — I used it while preparing and refining the
-  detailed project brief and requirements: the stack choice,
-  the strict per-behaviour TDD process, the decided policies
-  (integer paise, seat-update and delete policies,
-  admin provisioning, pagination rules) and the phase plan
-  that I then handed to my coding assistant.
 - **Muse (Muse Spark) via Muse** — the
   pair-programming assistant that implemented the project
-  test-first in phases under my direction, from the brief
-  above. Every commit made with its assistance carries a
+  test-first in phases under my direction, from the detailed
+  brief I prepared myself (stack choice, strict per-behaviour
+  TDD process, decided policies such as integer paise,
+  seat-update and delete policies, admin provisioning and
+  pagination rules, and the phase plan). Every commit made
+  with its assistance carries a
   `Co-authored-by: Muse (Muse Spark) <noreply@muse.ai>`
-  trailer.
+  trailer. No other AI tool was used on this kata.
 
-**Chat-history status (read this before assuming anything is
-exported):** the complete, unedited chat histories from BOTH
-tools are **not yet exported**. The `prompts/` folder is
-prepared for them (`prompts/chatgpt/` and `prompts/muse/`,
-see `prompts/README.md`), and I will place the complete
-unedited history of every session with each tool there before
-submitting. Nothing in this repository should be read as
-claiming those exports already exist.
+**Chat-history status:** the complete Muse conversation
+for this kata (2026-12-10 to 2026-12-12) is exported in
+`prompts/muse/muse-full-conversation.md`, reproduced
+verbatim from the chat record; see `prompts/README.md` for
+exactly what it covers.
 
 **How I used it, phase by phase:**
 
-- *Brief & planning.* I prepared and refined the detailed
-  brief with ChatGPT: the stack (NestJS + Prisma +
-  PostgreSQL), the strict per-behaviour TDD process rules,
-  integer paise, and the decided policies in the Design
-  decisions section. That brief — not ad-hoc prompting — is
-  what Muse then implemented against.
+- *Brief & planning.* I prepared the detailed brief myself:
+  the stack (NestJS + Prisma + PostgreSQL), the strict
+  per-behaviour TDD process rules, integer paise, and the
+  decided policies in the Design decisions section. That
+  brief — not ad-hoc prompting — is what Muse then
+  implemented against.
 - *Bootstrap (Phase 1).* Muse scaffolded the monorepo from
   the brief. The Nest v12 CLI generated ESM-only packages
   with Vitest/Oxlint defaults that conflicted with my Jest +
@@ -550,14 +544,12 @@ defend them in the interview.
   the Definition-of-Done audit (including a fresh-clone run)
   is recorded in
   [`docs/test-reports/dod-verification.md`](docs/test-reports/dod-verification.md).
-- `prompts/` is prepared to hold the complete, unedited AI
-  chat histories for this assessment — ChatGPT and Muse
-  (Muse Spark) — and I will add those exports before
-  submitting; they are not exported yet (see
+- `prompts/` holds the complete Muse conversation for
+  this assessment (Muse (Muse Spark), the only AI tool
+  used) in `prompts/muse/muse-full-conversation.md` (see
   `prompts/README.md`).
-- Known owner-supplied items still open: the complete
-  unedited chat exports in `prompts/` (ChatGPT + Muse),
-  the live deployment URLs, and a `docker compose --profile
+- Known owner-supplied items still open: the live
+  deployment URLs, and a `docker compose --profile
   full up --build` confirmation on a Docker-enabled machine
   (images were authored and their build-stage commands
   verified directly; no Docker was available on the dev

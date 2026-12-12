@@ -122,13 +122,14 @@ in the refreshed reports in this folder):
   `EVENT_HAS_BOOKING_HISTORY`); a Prisma P2003 mapping in the
   repository guarantees no FK error can surface as 500.
   Cancelled booking history is preserved.
-- **README "My AI Usage" corrected.** Now discloses both
-  ChatGPT (brief/requirements preparation) and Muse
-  (Muse Spark) (implementation), and states plainly that
-  the complete unedited histories are not yet exported.
-- **`prompts/` restructured** per tool
-  (`prompts/chatgpt/`, `prompts/muse/`), every placeholder
-  marked NOT YET EXPORTED; no transcript content fabricated.
+- **README "My AI Usage" corrected.** Discloses Muse
+  (Muse Spark) as the only AI tool used on this kata
+  (owner confirmed 2026-12-12 that no other AI tool was
+  used; an earlier draft incorrectly named a second tool
+  from a pasted template and has been corrected).
+- **`prompts/`** holds the complete Muse conversation in
+  `prompts/muse/muse-full-conversation.md`, reproduced
+  verbatim from the chat record.
 - **Final verification (real outputs):** backend unit
   126/126, backend e2e 74/74 on real PostgreSQL, frontend
   67/67; backend + frontend lint exit 0; backend + frontend
@@ -137,8 +138,7 @@ in the refreshed reports in this folder):
   functions / 95.52% lines.
 
 Still outstanding after §8 (owner items): Docker build
-confirmation, optional live deployment, and the two
-unedited chat-history exports into `prompts/`. (GitHub push,
+confirmation and optional live deployment. (GitHub push,
 CI badge replacement and the first CI run were completed
 later on 2026-12-11 — see §9.)
 
