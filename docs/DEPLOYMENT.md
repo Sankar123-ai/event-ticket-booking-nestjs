@@ -87,6 +87,46 @@ account work only the owner can do. Exact checklist:
    It reads `ADMIN_*` / `DEMO_USER_*` from the service env
    and is idempotent (safe to re-run).
 
+   **Alternative — seed from your local machine (no Render
+   Shell needed):** the Shell tab may not be available on
+   Render's free plan. Instead, run the same seed locally
+   against Render's **external** database URL:
+
+   1. Render Dashboard → `eventhub-db` → **Connections** →
+      copy the **External Database URL**.
+   2. From a local clone of this repo:
+
+      ```bash
+      cd backend
+      npm ci && npx prisma generate   # once, on a fresh clone
+      DATABASE_URL='<paste the External Database URL>' \
+      ADMIN_EMAIL='<your admin email>' \
+      ADMIN_PASSWORD='<your admin password>' \
+      DEMO_USER_EMAIL='<your demo email>' \
+      DEMO_USER_PASSWORD='<your demo password>' \
+      npm run seed
+      ```
+
+      `npm run seed` builds the seed (`build:seed`) and runs
+      `node dist-seed/seed.js`. `ADMIN_EMAIL` and
+      `ADMIN_PASSWORD` (≥8 characters) are required;
+      `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` fall back to
+      local-dev defaults if omitted, so set them explicitly
+      for production. If the connection is refused over SSL,
+      append `?sslmode=require` to the database URL.
+   3. Treat the external URL as a secret — it contains the
+      database password. Paste it only into your local shell,
+      never commit it.
+
+   **Free Postgres expiry caveat:** Render's free PostgreSQL
+   instances are time-limited and are deleted after the free
+   period ends (check Render's current terms for the exact
+   window). When that happens the seeded data is gone and
+   the live demo will fail until the database is recreated
+   and re-seeded, or upgraded to a paid plan. Do not rely on
+   a free database staying alive past its expiry — re-check
+   it shortly before anyone evaluates the live demo.
+
 ### 2. Frontend on Vercel (click/paste, in order)
 
 1. Vercel Dashboard → **Add New** → **Project** → import the
