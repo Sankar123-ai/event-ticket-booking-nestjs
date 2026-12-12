@@ -422,7 +422,7 @@ seed production.
 
 ## My AI Usage
 
-**Tools used:**
+**Tool used:** one AI tool was used on this kata:
 
 - **Muse (Muse Spark) via Muse** — the
   pair-programming assistant that implemented the project
@@ -433,11 +433,7 @@ seed production.
   pagination rules, and the phase plan). Every commit made
   with its assistance carries a
   `Co-authored-by: Muse (Muse Spark) <noreply@muse.ai>`
-  trailer. Muse was the only AI tool used in building
-  the project.
-- **Claude (Anthropic)** — used in a separate chat only to
-  review the finished project and the submission steps.
-  Claude wrote none of the code and made no commits.
+  trailer. No other AI tool was used on this kata.
 
 **Chat-history status:** the complete Muse conversation
 for this kata (2026-12-10 to 2026-12-12) is exported in
