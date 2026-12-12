@@ -103,9 +103,10 @@ booking-modal (168 KB), my-bookings (96 KB), admin
   image build-stage commands were verified directly).
 - Live deployment (Render + Vercel) — config and steps in
   `docs/DEPLOYMENT.md`; needs the owner's accounts.
-- CI badge owner/repo replacement after GitHub push.
-- `prompts/` chat-history export by the owner (see
-  `prompts/README.md`).
+- `prompts/` chat-history exports by the owner, both tools
+  (see `prompts/README.md`).
+- ~~CI badge owner/repo replacement after GitHub push~~ —
+  done 2026-12-11 (see §9).
 
 ## 8. Addendum — pre-submission review fixes (2026-12-11)
 
@@ -135,7 +136,54 @@ in the refreshed reports in this folder):
   e2e run 94.74% statements / 82.23% branches / 93.02%
   functions / 95.52% lines.
 
-Still outstanding (owner items, unchanged): GitHub push +
-CI badge replacement and first CI run, Docker build
+Still outstanding after §8 (owner items): Docker build
 confirmation, optional live deployment, and the two
-unedited chat-history exports into `prompts/`.
+unedited chat-history exports into `prompts/`. (GitHub push,
+CI badge replacement and the first CI run were completed
+later on 2026-12-11 — see §9.)
+
+## 9. Addendum — publication + final audit (2026-12-11/12)
+
+- **Published.** Repository is public at
+  https://github.com/Sankar123-ai/event-ticket-booking-nestjs
+  (all commits pushed); the README CI badge points at the
+  real owner/repo. GitHub Actions run 48731625464 completed
+  with conclusion **success** (backend lint + unit + e2e with
+  migrations and seed smoke; frontend lint + tests + build).
+- **Deploy-config audit (2026-12-12).** `render.yaml`,
+  `frontend/vercel.json` and `frontend/netlify.toml` were
+  cross-checked against the code (env names, build/start
+  commands, `prisma migrate deploy`, `node dist-seed/seed.js`,
+  health path `/api/health`). One real bug found and fixed:
+  five doc/config spots told the owner to set
+  `VITE_API_URL` **with** an `/api` suffix, but the API
+  client appends `/api` itself — production would have called
+  `/api/api/...`. All five now say backend origin only.
+  `docs/DEPLOYMENT.md` gained an exact click/paste checklist
+  for Render + Vercel and a smoke-test section;
+  `scripts/smoke-test.sh` (health → register → login →
+  authenticated event list) was run against a locally
+  started seeded backend: **PASS 4/4**, exit 0; against a
+  dead port it correctly reports FAIL and exits 1.
+- **Link audit (2026-12-12).** All 15 relative links in
+  README.md resolve to git-tracked files; nothing links to
+  gitignored output (`coverage-e2e/`, `dist-seed/`, `dist/`).
+  `docs/test-reports/` contains every report the README
+  links to.
+- **Final audit re-run (2026-12-12, real outputs):**
+  backend unit **126/126**, backend e2e **74/74** on real
+  PostgreSQL 16, frontend **67/67** (12 files), backend +
+  frontend lint exit 0, backend + frontend builds exit 0
+  (`dist/main.js` verified present after a clean build).
+  Counts match the README and reports, so no numbers changed.
+- **Docker:** still never run — no Docker on the dev
+  machine. README and `docs/DEPLOYMENT.md` now state this
+  plainly next to the compose commands.
+
+Still outstanding (owner items only): the two unedited
+chat-history exports into `prompts/`, the My AI Usage
+rewrite in the owner's own words, one
+`docker compose --profile full up --build` run on a
+Docker-enabled machine, the optional Render + Vercel deploy
+(then live URLs into the README), and submitting the GitHub
+link by Sun 13 Dec 2026, 22:00 IST.
