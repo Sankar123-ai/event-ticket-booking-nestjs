@@ -14,7 +14,7 @@ used in building this project.
 
 The export is the complete conversation from the kata chat,
 reproduced verbatim from the chat record in a single file
-(43 turns, 94 user/assistant messages). Background build
+(72 turns, 158 user/assistant messages). Background build
 sessions are not part of that chat record; this is stated in
 the file header. Message content is unedited.
 
