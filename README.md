@@ -435,7 +435,7 @@ different roles:
   pair-programming assistant that implemented the project
   test-first in phases under my direction, from the brief
   above. Every commit made with its assistance carries a
-  `Co-authored-by: Muse (Muse Spark) <AI@users.noreply.github.com>`
+  `Co-authored-by: Muse (Muse Spark) <noreply@muse.ai>`
   trailer.
 
 **Chat-history status (read this before assuming anything is

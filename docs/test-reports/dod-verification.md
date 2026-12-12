@@ -54,7 +54,7 @@ and passes every suite from a clean clone.
   that adds this file).
 - Co-author trailer present on every commit:
   `git log --format=%B | grep -c 'Co-authored-by: Muse
-  (Muse Spark) <AI@users.noreply.github.com>'` = 69/69 before
+  (Muse Spark) <noreply@muse.ai>'` = 69/69 before
   this file's commit, which also carries it.
 - Conventional-commit mix shows the red-green-refactor
   rhythm: 29 `test:`, 24 `feat:`, 3 `refactor:`, plus

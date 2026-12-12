@@ -54,6 +54,6 @@ footing as the code and README. The histories must cover
 every session used on this assessment with each tool.
 
 Every commit that used AI carries a
-`Co-authored-by: Muse (Muse Spark) <AI@users.noreply.github.com>`
+`Co-authored-by: Muse (Muse Spark) <noreply@muse.ai>`
 trailer. See the "My AI Usage" section of the root README
 for the full disclosure and reflection.
