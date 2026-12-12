@@ -12,6 +12,11 @@ placeholder — replace `<your-...>` values with your own.
 
 ## Option A — Docker, everything local
 
+> **Untested:** no Docker was available on the dev machine,
+> so this compose path has never actually been run. The
+> Dockerfiles' build-stage commands were verified directly.
+> Treat the first run as a verification step.
+
 ```bash
 docker compose --profile full up --build
 # SPA:  http://localhost:8080
@@ -42,38 +47,64 @@ npm ci && npm run dev           # SPA on :5173
 
 ## Option C — Production (Render + Vercel)
 
-### 1. Backend + database on Render
+The repo is already public on GitHub
+(`Sankar123-ai/event-ticket-booking-nestjs`). What remains is
+account work only the owner can do. Exact checklist:
 
-1. Push this repo to GitHub.
-2. Render Dashboard → **New → Blueprint** → select the repo.
-   Render reads `render.yaml` and provisions the web service
-   plus the `eventhub-db` PostgreSQL database.
-3. When prompted, set the `sync: false` env vars:
-   - `JWT_SECRET` — a long random string (e.g. `openssl rand -hex 32`)
-   - `CORS_ORIGIN` — temporarily `http://localhost:5173`; you
-     will replace it with the frontend URL in step 3
-   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` — your production admin
-   - `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` — demo account
-4. Deploy. The build runs `prisma generate` + `nest build`;
-   the start command applies migrations, then boots the API.
-5. Verify: `curl https://<your-backend>.onrender.com/api/health`
-   → `{"status":"ok"}`. Free-tier services sleep when idle, so
-   the first request can take ~30–60s (cold start).
-6. Seed production data from the Render **Shell** tab:
+### 1. Backend + database on Render (click/paste, in order)
+
+1. Render Dashboard → **New** → **Blueprint**.
+2. Connect GitHub if asked, then select the
+   `event-ticket-booking-nestjs` repository. Render reads
+   `render.yaml` and shows two resources: web service
+   `eventhub-backend` and PostgreSQL `eventhub-db`. Click
+   **Apply** / **Create**.
+3. When Render prompts for the `sync: false` env vars, paste:
+   - `JWT_SECRET` — a long random string, at least 16
+     characters (generate one locally: `openssl rand -hex 32`)
+   - `CORS_ORIGIN` — `http://localhost:5173` for now; you
+     will replace it with the Vercel URL in step 3 below
+   - `ADMIN_EMAIL` / `ADMIN_PASSWORD` — your production
+     admin login (password at least 8 characters)
+   - `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` — demo login
+   (`DATABASE_URL` is wired automatically from `eventhub-db`;
+   `PORT` is set by Render and read by the app.)
+4. Wait for the first deploy to go green. The build runs
+   `npm ci && npx prisma generate && npm run build &&
+   npm run build:seed`; the start command runs
+   `npx prisma migrate deploy && node dist/main.js`.
+5. Open `https://<your-backend>.onrender.com/api/health` in a
+   browser (or `curl` it) — expect `{"status":"ok"}`.
+   Free-tier services sleep when idle, so the first request
+   can take ~30–60s (cold start); that is normal.
+6. Seed production data: open the `eventhub-backend` service
+   → **Shell** tab → run exactly:
 
    ```bash
    node dist-seed/seed.js
    ```
 
-   (It reads `ADMIN_*` / `DEMO_USER_*` from the service env.)
+   It reads `ADMIN_*` / `DEMO_USER_*` from the service env
+   and is idempotent (safe to re-run).
 
-### 2. Frontend on Vercel
+### 2. Frontend on Vercel (click/paste, in order)
 
-1. Vercel Dashboard → **Add New → Project** → import the repo.
-2. Set **Root Directory** to `frontend`.
-3. Add env var `VITE_API_URL=https://<your-backend>.onrender.com/api`.
-4. Deploy, then open `https://<your-frontend>.vercel.app`.
-   `frontend/vercel.json` provides the SPA fallback rewrite.
+1. Vercel Dashboard → **Add New** → **Project** → import the
+   same GitHub repository.
+2. Set **Root Directory** to `frontend` (click **Edit** next
+   to Root Directory and pick the `frontend` folder).
+   Framework preset should detect **Vite**; build command
+   `npm run build` and output directory `dist` are the
+   defaults — leave them.
+3. Under **Environment Variables**, add exactly one:
+   - Name: `VITE_API_URL`
+   - Value: `https://<your-backend>.onrender.com`
+     (backend **origin only** — no `/api` suffix, no trailing
+     slash; the API client appends `/api` itself)
+4. Click **Deploy**. When it finishes, note your frontend
+   URL: `https://<your-frontend>.vercel.app`.
+   `frontend/vercel.json` provides the SPA fallback rewrite,
+   so deep links like `/my-bookings` work on refresh.
 
    Netlify alternative: base directory `frontend`, same
    `VITE_API_URL` env var; `frontend/netlify.toml` handles the
@@ -81,12 +112,56 @@ npm ci && npm run dev           # SPA on :5173
 
 ### 3. Wire CORS and verify end to end
 
-1. On Render, set `CORS_ORIGIN=https://<your-frontend>.vercel.app`
-   and redeploy the backend.
-2. Log in on the frontend with the demo account, book an
+1. Render Dashboard → `eventhub-backend` → **Environment** →
+   set `CORS_ORIGIN` to `https://<your-frontend>.vercel.app`
+   (exact origin, no trailing slash) → **Save Changes** and
+   let it redeploy (or **Manual Deploy → Deploy latest
+   commit**).
+2. Run the smoke test against the live backend:
+
+   ```bash
+   ./scripts/smoke-test.sh https://<your-backend>.onrender.com
+   ```
+
+   Expect `SMOKE TEST PASSED (4/4)`.
+3. Open the Vercel URL, log in with the demo account, book an
    event, cancel it from My Bookings.
-3. Log in with the admin account and confirm the Admin panel
+4. Log in with the admin account and confirm the Admin panel
    loads (add seats on the sold-out event to see it reopen).
+5. Put the two live URLs into the README "Live demo" section
+   and commit.
+
+### Smoke test (script + equivalent curl commands)
+
+`scripts/smoke-test.sh` takes the backend base URL as its
+only argument and checks health, register, login and the
+authenticated event list, printing PASS/FAIL per step and
+exiting non-zero on any failure. The equivalent manual curl
+commands (replace `<backend>` with your Render host):
+
+```bash
+BASE=https://<backend>.onrender.com
+
+# 1. Health -> {"status":"ok"}
+curl -s $BASE/api/health
+
+# 2. Register a throwaway user -> 201 with accessToken
+curl -s -X POST $BASE/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Smoke Test","email":"smoke-1@example.com","password":"SmokeTest@123"}'
+
+# 3. Log in -> 200 with accessToken (copy the token)
+curl -s -X POST $BASE/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"smoke-1@example.com","password":"SmokeTest@123"}'
+
+# 4. List events with the token -> 200 {"data":[...],...}
+curl -s $BASE/api/events -H "Authorization: Bearer <accessToken>"
+```
+
+Use a fresh email each run (registering the same email twice
+returns 409), and stay under the auth rate limit
+(10 attempts/min/IP by default).
 
 ## Environment reference
 
@@ -96,8 +171,9 @@ Backend (see `backend/.env.example`): `DATABASE_URL`,
 `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`,
 `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD`.
 
-Frontend: `VITE_API_URL` (build-time; changing it requires a
-rebuild/redeploy).
+Frontend: `VITE_API_URL` — backend origin only, no `/api`
+suffix (the client appends `/api`); build-time, so changing
+it requires a rebuild/redeploy.
 
 ## Troubleshooting
 

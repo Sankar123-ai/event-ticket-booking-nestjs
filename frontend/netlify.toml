@@ -1,6 +1,7 @@
 # Netlify alternative to Vercel for the frontend.
 # Set the Netlify base directory to frontend/ and the
-# VITE_API_URL env var to the deployed backend URL + /api.
+# VITE_API_URL env var to the deployed backend origin only
+# (no /api suffix — the API client appends /api itself).
 [build]
   command = "npm run build"
   publish = "dist"

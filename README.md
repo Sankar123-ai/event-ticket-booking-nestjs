@@ -211,6 +211,12 @@ docker compose exec backend sh -c \
 
 The backend container applies migrations on start.
 
+> **Untested on the dev machine:** no Docker was available
+> there, so `docker compose --profile full up --build` has
+> never actually been run. The Dockerfiles' build-stage
+> commands were verified directly; please treat the first
+> compose run as a verification step, not a formality.
+
 ### Option B — databases in Docker, apps on the host
 
 ```bash
@@ -266,7 +272,7 @@ Frontend (`frontend/.env.local`, template
 
 | Variable | Required | Example | Purpose |
 |---|---|---|---|
-| `VITE_API_URL` | yes | `http://localhost:4000/api` | API base URL (baked in at build time) |
+| `VITE_API_URL` | yes | `http://localhost:4000` | Backend origin only, **no `/api` suffix** — the client appends `/api` itself (baked in at build time) |
 
 > The credentials above are **local-development seed defaults
 > only**. The seed refuses to run without `ADMIN_EMAIL` /
@@ -410,8 +416,9 @@ with step-by-step instructions in
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): push to GitHub →
 Render Blueprint (API + managed Postgres, set `JWT_SECRET`,
 `CORS_ORIGIN`, `ADMIN_*`, `DEMO_USER_*`) → Vercel import with
-`VITE_API_URL=<backend-url>/api` → update `CORS_ORIGIN` to the
-frontend URL → verify `/api/health` → seed production.
+`VITE_API_URL=<backend-origin>` (no `/api` suffix) → update
+`CORS_ORIGIN` to the frontend URL → verify `/api/health` →
+seed production.
 
 ## My AI Usage
 
@@ -548,11 +555,10 @@ defend them in the interview.
   (Muse Spark) — and I will add those exports before
   submitting; they are not exported yet (see
   `prompts/README.md`).
-- Known owner-supplied items: the complete unedited chat
-  exports in `prompts/` (ChatGPT + Muse), the CI badge
-  owner/repo above, the live deployment URLs, and a
-  `docker compose --profile
+- Known owner-supplied items still open: the complete
+  unedited chat exports in `prompts/` (ChatGPT + Muse),
+  the live deployment URLs, and a `docker compose --profile
   full up --build` confirmation on a Docker-enabled machine
   (images were authored and their build-stage commands
   verified directly; no Docker was available on the dev
-  machine).
+  machine, so the Docker build itself is untested).
