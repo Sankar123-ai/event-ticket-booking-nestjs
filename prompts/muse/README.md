@@ -11,7 +11,7 @@ audit.
 ## Files
 
 - `muse-full-conversation.md` — the complete conversation
-  from the kata chat (2026-12-10 to 2026-12-12, 35 turns /
-  77 messages), reproduced verbatim from the chat record in
+  from the kata chat (2026-12-10 to 2026-12-12, 43 turns /
+  94 messages), reproduced verbatim from the chat record in
   one file. Background build sessions are not part of that
   chat record, as stated in the file header.
