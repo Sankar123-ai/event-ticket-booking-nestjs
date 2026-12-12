@@ -5,8 +5,8 @@ assessment, as required by the kata's AI Usage Policy.
 
 ## Status: EXPORTED
 
-One AI tool was used on this kata: **Muse (Muse Spark)
-via Muse**. No other AI tool was used.
+Muse (Muse Spark) via Muse was the only AI tool
+used in building this project.
 
 | Tool | Session | Role | Export location | Status |
 |---|---|---|---|---|

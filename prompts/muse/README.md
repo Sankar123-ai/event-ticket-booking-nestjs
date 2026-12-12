@@ -3,7 +3,7 @@
 **Status: EXPORTED.**
 
 Muse (Muse Spark) via Muse was the only AI tool used
-on this kata: the pair-programming assistant that implemented
+in building this project: the pair-programming assistant that implemented
 this project test-first in phases under Sankar's direction,
 including the pre-submission review fixes and finishing
 audit.
